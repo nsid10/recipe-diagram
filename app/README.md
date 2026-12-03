@@ -1,4 +1,4 @@
-# Action Diagram Builder
+# Recipe Builder
 
 Builds table-style action diagrams for recipes, like the banana nut bread reference in `References/`.
 Plain HTML, CSS and JavaScript. No install and no build step.
