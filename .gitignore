@@ -1,0 +1,15 @@
+# Editor
+.vscode/
+.idea/
+*.suo
+*.user
+
+# Logs
+*.log
+
+# Local
+sandbox/
+recipes/
+
+# Agents
+.claude/

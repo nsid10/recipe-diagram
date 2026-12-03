@@ -1,0 +1,548 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>App tests</title>
+<!-- Run with: msedge --headless --allow-file-access-from-files --dump-dom app.test.html -->
+</head>
+<body>
+<pre id="out">running...</pre>
+<iframe id="f" src="../index.html" style="width:1400px;height:900px"></iframe>
+<script>
+(function () {
+  var lines = [], failed = 0, phase = 1;
+  function check(name, cond, detail) {
+    if (!cond) failed++;
+    lines.push((cond ? 'PASS ' : 'FAIL ') + name + (cond ? '' : '  -> ' + detail));
+  }
+  function finish() {
+    lines.push(failed ? failed + ' FAILED' : 'ALL PASSED (' + lines.length + ' checks)');
+    document.getElementById('out').textContent = lines.join('\n');
+  }
+
+  // Samples load asynchronously, so wait for the recipe list to fill.
+  var frame = document.getElementById('f');
+  frame.addEventListener('load', function () {
+    var tries = 0;
+    var timer = setInterval(function () {
+      var sel = frame.contentWindow.document.getElementById('recipeSelect');
+      tries++;
+      if ((sel && sel.options.length >= 1 && frame.contentWindow.__app) || tries > 100) {
+        clearInterval(timer);
+        try {
+          if (phase === 1) main(); else migration();
+        } catch (e) {
+          check('no exception', false, e && e.stack || e);
+          finish();
+        }
+      }
+    }, 50);
+  });
+
+  function tools() {
+    var w = frame.contentWindow, d = w.document;
+    var t = {
+      w: w, d: d,
+      $: function (id) { return d.getElementById(id); },
+      cellAt: function (col, row) { return d.querySelector('#sheet [data-col="' + col + '"][data-row="' + row + '"]'); },
+      editor: function () { return d.querySelector('.cell-editor'); },
+      bands: function () { return Array.prototype.map.call(d.querySelectorAll('#sheet .band .band-name'), function (b) { return b.textContent; }); },
+      stepCount: function () { return d.querySelectorAll('#sheet .time').length; },
+      md: function (node, opts) {
+        var o = { bubbles: true, cancelable: true, button: 0, detail: 1 };
+        for (var k in opts || {}) o[k] = opts[k];
+        node.dispatchEvent(new w.MouseEvent('mousedown', o));
+        d.dispatchEvent(new w.MouseEvent('mouseup', { bubbles: true }));
+      },
+      key: function (node, k, opts) {
+        var o = { key: k, bubbles: true, cancelable: true };
+        for (var x in opts || {}) o[x] = opts[x];
+        node.dispatchEvent(new w.KeyboardEvent('keydown', o));
+      },
+      active: function () { return d.querySelector('#sheet .active'); },
+      // Moves the mouse over a node at a fraction of its width and height.
+      hover: function (node, fx, fy) {
+        var r = node.getBoundingClientRect();
+        node.dispatchEvent(new w.MouseEvent('mousemove', { bubbles: true, clientX: r.left + r.width * fx, clientY: r.top + r.height * fy }));
+      },
+      rowTexts: function () {
+        return w.__app.store().recipes[w.__app.store().currentId].rows.map(function (r) { return r.text; }).join('|');
+      },
+      type: function (text, k) {
+        var i = d.querySelector('.cell-editor');
+        if (!i) throw new Error('no editor open');
+        i.value = text;
+        t.key(i, k || 'Enter');
+      }
+    };
+    return t;
+  }
+
+  function main() {
+    var t = tools(), w = t.w, d = t.d, $ = t.$;
+
+    // ---------- samples ----------
+    check('both samples seeded, Massaman first', $('recipeSelect').options.length === 2 && $('recipeSelect').options[0].textContent === 'Chicken Massaman' && $('recipeSelect').options[1].textContent === 'Butter Chicken' && $('recipeSelect').selectedIndex === 0, $('recipeSelect').options.length);
+    check('massaman: bands Prep and Cook', t.bands().join() === 'Prep,Cook', t.bands().join());
+    check('massaman: 7 step columns', t.stepCount() === 7, t.stepCount());
+    var serve = t.cellAt(6, 0);
+    check('massaman: serve is one cell spanning 13 rows', serve && /^serve hot/.test(serve.textContent) && serve.rowSpan === 13, serve && serve.rowSpan);
+    check('massaman: step time shown in header', t.cellAt(5, -1).textContent === '15 min', t.cellAt(5, -1).textContent);
+    check('massaman: name and servings are fields in edit mode', $('nameInput').value === 'Chicken Massaman' && $('servingsInput').value === '4' &&
+      getComputedStyle($('nameInput')).display !== 'none' && getComputedStyle($('diagramTitle')).display === 'none', $('nameInput').value);
+    check('massaman: title shows section times', /Prep 20 min/.test($('diagramMeta').textContent) && /Cook 23 min/.test($('diagramMeta').textContent) && !/Serves/.test($('diagramMeta').textContent), $('diagramMeta').textContent);
+    check('massaman: setup notes are fields, then a + box', d.querySelectorAll('#setupList li.setup-item input').length === 2 && !!d.querySelector('#setupList li.setup-add button') &&
+      d.querySelector('#setupList li.setup-item input').value === 'Use a Dutch oven or extra large skillet', d.querySelectorAll('#setupList li').length);
+
+    // ---------- view mode ----------
+    $('viewModeBtn').click();
+    var cs = function (node, pseudo) { return w.getComputedStyle(node, pseudo || null); };
+    check('view mode is on', d.body.classList.contains('view-mode') && $('viewModeBtn').getAttribute('aria-checked') === 'true', d.body.className);
+    check('view mode hides editing controls', cs(d.querySelector('.toolbar')).display === 'none' && cs(d.querySelector('.panel')).display === 'none' &&
+      cs($('newBtn')).display === 'none' && cs($('undoBtn')).display === 'none' && cs(d.querySelector('.ghost-col')).display === 'none' &&
+      cs(d.querySelector('.add-row')).display === 'none' && cs(d.querySelector('.row-grip')).display === 'none', 'visible');
+    check('oil and curry paste are one group', t.cellAt(-1, 0).classList.contains('g-first') && t.cellAt(-1, 1).classList.contains('g-last'), t.cellAt(-1, 1).className);
+    check('coconut cream is a group of its own, after a gap', t.cellAt(-1, 2).classList.contains('g-first') && t.cellAt(-1, 2).classList.contains('g-last') && t.cellAt(-1, 2).parentNode.classList.contains('group-start') && cs(t.cellAt(-1, 2)).borderTopWidth === '12px', cs(t.cellAt(-1, 2)).borderTopWidth);
+    check('a solo group takes the colour of the section where it enters', t.cellAt(-1, 11).classList.contains('grouped') && t.cellAt(-1, 11).classList.contains('sec-1') && /peanut/.test(t.cellAt(-1, 11).textContent), t.cellAt(-1, 11).className);
+    check('rows inside a group have no gap', !t.cellAt(-1, 1).parentNode.classList.contains('group-start'), 'gap');
+    check('the four combined ingredients share the Prep tint', [3, 4, 5, 6].every(function (i) { return t.cellAt(-1, i).classList.contains('grouped') && t.cellAt(-1, i).classList.contains('sec-0'); }), 'not grouped');
+    var emptyCell = d.querySelector('#sheet td.cell.empty');
+    check('empty cells show no boundaries', cs(emptyCell).borderRightColor === 'rgba(0, 0, 0, 0)' && cs(emptyCell).borderBottomColor === 'rgba(0, 0, 0, 0)', cs(emptyCell).borderRightColor);
+    check('every ingredient keeps its own row', d.querySelectorAll('#sheet th.ing').length === 13, d.querySelectorAll('#sheet th.ing').length);
+    var oilLane = [t.cellAt(0, 0), t.cellAt(0, 1)];
+    // Two rows: the lane is centred on the line between them, so each cell paints half of the strip.
+    check('oil and paste share one lane, centred on the pair, into "fry"',
+      oilLane.every(function (c) { return c.classList.contains('lane') && c.classList.contains('lane-end'); }) &&
+      oilLane[0].style.getPropertyValue('--lane-mid') === '100%' && oilLane[1].style.getPropertyValue('--lane-mid') === '0%',
+      oilLane.map(function (c) { return c.className + ' ' + c.style.getPropertyValue('--lane-mid'); }).join(' / '));
+    var thin = d.querySelector('#sheet td[data-col="1"][data-row="7"]');
+    var thinH = parseFloat(cs(thin, '::before').height);
+    check('lanes are thin: a fixed strip, far shorter than the cell', thinH > 0 && thinH <= 12 && thin.getBoundingClientRect().height > 30, thinH + ' in ' + thin.getBoundingClientRect().height);
+    var oilH = parseFloat(cs(oilLane[0], '::before').height) + parseFloat(cs(oilLane[1], '::before').height);
+    check('a lane carrying two rows is no taller than one carrying one', Math.abs(oilH - thinH) < 1.5, oilH + ' vs ' + thinH);
+    check('an ingredient with a single-step action is a group of one', t.cellAt(-1, 7).classList.contains('grouped') && t.cellAt(-1, 7).classList.contains('sec-0') &&
+      t.cellAt(-1, 7).classList.contains('g-first') && t.cellAt(-1, 7).classList.contains('g-last') && t.cellAt(-1, 8).classList.contains('g-first'),
+      t.cellAt(-1, 7).className + ' / ' + t.cellAt(-1, 8).className);
+    check('solo groups are set apart by a gap', t.cellAt(-1, 8).parentNode.classList.contains('group-start') && cs(t.cellAt(-1, 8)).borderTopWidth === '12px', cs(t.cellAt(-1, 8)).borderTopWidth);
+    check('view mode shows the title as text, the name field is hidden', cs($('diagramTitle')).display !== 'none' && cs($('nameInput')).display === 'none' &&
+      cs(d.querySelector('.serves')).display === 'none' && /Serves 4/.test($('diagramMeta').textContent) && cs($('setupList')).display !== 'none' &&
+      d.querySelectorAll('#setupList li').length === 2 && !d.querySelector('#setupList input'), $('diagramMeta').textContent);
+    var onionLane = [1, 2, 3].map(function (c) { return d.querySelector('#sheet td[data-col="' + c + '"][data-row="7"]'); });
+    check('the sliced onion has a lane from "thinly slice" to "simmer until chicken is cooked"',
+      onionLane.every(function (c) { return c && c.classList.contains('lane'); }) && onionLane[0].classList.contains('lane-from-tile') &&
+      onionLane[2].classList.contains('lane-end') && t.cellAt(4, 0).textContent.indexOf('simmer until chicken') === 0,
+      onionLane.map(function (c) { return c && c.className; }).join(' / '));
+    var pbRow = [0, 1, 2, 3, 4].map(function (c) { return d.querySelector('#sheet td[data-col="' + c + '"][data-row="11"]'); });
+    check('peanut butter\'s lane crosses five empty steps to "stir, cover and simmer"',
+      pbRow.every(function (c) { return c && c.classList.contains('lane'); }) && pbRow[4].classList.contains('lane-end') && !pbRow[3].classList.contains('lane-end'),
+      pbRow.map(function (c) { return c && c.className; }).join(' / '));
+    var riceLane = d.querySelector('#sheet td[data-col="2"][data-row="12"]');
+    check('lanes shift colour from one step to the next', /color-mix/.test(riceLane.style.getPropertyValue('--lane-l')), riceLane.style.cssText);
+    check('lanes are drawn in view mode', cs(oilLane[0], '::before').content !== 'none' && cs(onionLane[0], '::before').content !== 'none', cs(oilLane[0], '::before').content);
+    t.md(t.cellAt(0, 3));
+    t.key(t.cellAt(0, 3), 'x');
+    check('view mode is read-only', w.__app.sel() === null && !t.editor(), JSON.stringify(w.__app.sel()));
+    t.hover(t.cellAt(-1, 0), 0.5, 0.9);
+    check('no insert handles in view mode', $('insRowBtn').hidden, 'shown');
+    check('mode is remembered', JSON.parse(w.localStorage.getItem('actionDiagram.v2')).viewMode === true, 'not saved');
+    $('editModeBtn').click();
+    check('back to edit mode', !d.body.classList.contains('view-mode') && cs(d.querySelector('.toolbar')).display !== 'none', d.body.className);
+    check('lanes are hidden in edit mode', cs(t.cellAt(0, 0), '::before').content === 'none', cs(t.cellAt(0, 0), '::before').content);
+
+    // ---------- theme ----------
+    var root = d.documentElement;
+    var themeBefore = root.getAttribute('data-theme');
+    check('a theme is set on load', themeBefore === 'light' || themeBefore === 'dark', themeBefore);
+    var bgBefore = cs(d.body).backgroundColor;
+    $('themeBtn').click();
+    var themeAfter = root.getAttribute('data-theme');
+    check('the theme button flips the theme and its label', themeAfter !== themeBefore && new RegExp(themeBefore).test($('themeBtn').title), themeBefore + ' -> ' + themeAfter + ' / ' + $('themeBtn').title);
+    check('the page colours change with the theme', cs(d.body).backgroundColor !== bgBefore, bgBefore);
+    check('the theme choice is remembered', w.localStorage.getItem('actionDiagram.theme') === themeAfter, w.localStorage.getItem('actionDiagram.theme'));
+    check('only the icon for the other theme is shown', cs(d.querySelector(themeAfter === 'dark' ? '.ic-sun' : '.ic-moon')).display !== 'none' && cs(d.querySelector(themeAfter === 'dark' ? '.ic-moon' : '.ic-sun')).display === 'none', themeAfter);
+    $('themeBtn').click();
+    check('clicking again goes back', root.getAttribute('data-theme') === themeBefore && cs(d.body).backgroundColor === bgBefore, root.getAttribute('data-theme'));
+
+    // ---------- recipe name, servings and setup, edited in place ----------
+    var nm = $('nameInput');
+    var undoAtName = w.__app.undoCount();
+    nm.focus();
+    nm.value = 'Massaman Curry';
+    nm.dispatchEvent(new w.Event('input', { bubbles: true }));
+    nm.dispatchEvent(new w.Event('change', { bubbles: true }));
+    check('editing the name in place renames the recipe', $('recipeSelect').options[$('recipeSelect').selectedIndex].textContent === 'Massaman Curry' && $('diagramTitle').textContent === 'Massaman Curry', $('diagramTitle').textContent);
+    check('the name field grows to its text', nm.getBoundingClientRect().width > 150, nm.getBoundingClientRect().width);
+    nm.value = 'Something else';
+    t.key(nm, 'Escape');
+    check('Escape puts the name back', nm.value === 'Massaman Curry', nm.value);
+    nm.value = '   ';
+    nm.dispatchEvent(new w.Event('change', { bubbles: true }));
+    check('an empty name becomes "Untitled recipe"', nm.value === 'Untitled recipe', nm.value);
+    $('undoBtn').click();
+    $('undoBtn').click();
+    check('name edits can be undone', $('diagramTitle').textContent === 'Chicken Massaman' && w.__app.undoCount() === undoAtName, $('diagramTitle').textContent);
+    var sv = $('servingsInput');
+    sv.value = '6';
+    sv.dispatchEvent(new w.Event('change', { bubbles: true }));
+    check('editing servings in place', w.__app.store().recipes[w.__app.store().currentId].servings === 6, sv.value);
+    $('undoBtn').click();
+
+    var setupOf = function () { return w.__app.store().recipes[w.__app.store().currentId].setup; };
+    var setupInputs = function () { return d.querySelectorAll('#setupList li.setup-item input'); };
+    var firstNote = setupInputs()[0];
+    firstNote.value = 'Use a big pot';
+    firstNote.dispatchEvent(new w.Event('change', { bubbles: true }));
+    check('editing a setup note in place', setupOf()[0] === 'Use a big pot' && setupInputs()[0].value === 'Use a big pot' && setupOf().length === 2, setupOf().join('|'));
+    $('undoBtn').click();
+    check('setup edits can be undone', setupOf()[0] === 'Use a Dutch oven or extra large skillet', setupOf()[0]);
+    d.querySelector('#setupList li.setup-item .setup-del').dispatchEvent(new w.MouseEvent('mousedown', { bubbles: true, cancelable: true, button: 0 }));
+    check('× on a setup note deletes it', setupOf().length === 1 && /Open windows/.test(setupOf()[0]) && /Deleted the setup note/.test($('msg').textContent), setupOf().join('|'));
+    $('msg').querySelector('button').click();
+    check('snackbar undo restores the setup note', setupOf().length === 2, setupOf().length);
+    setupInputs()[1].value = '';
+    setupInputs()[1].dispatchEvent(new w.Event('change', { bubbles: true }));
+    check('emptying a setup note deletes it', setupOf().length === 1, setupOf().length);
+    $('undoBtn').click();
+    d.querySelector('#setupList li.setup-add button').click();
+    var newNote = d.querySelector('#setupList li.setup-item input[placeholder="New setup note"]');
+    check('+ opens an empty setup box with focus', !!newNote && d.activeElement === newNote && !d.querySelector('#setupList li.setup-add'), 'no new box');
+    newNote.value = 'Chill the plates';
+    newNote.dispatchEvent(new w.Event('change', { bubbles: true }));
+    check('typing in the new box adds a setup note', setupOf().length === 3 && setupOf()[2] === 'Chill the plates' && !!d.querySelector('#setupList li.setup-add') && setupInputs().length === 3, setupOf().join('|'));
+    $('undoBtn').click();
+    d.querySelector('#setupList li.setup-add button').click();
+    newNote = d.querySelector('#setupList li.setup-item input[placeholder="New setup note"]');
+    newNote.dispatchEvent(new w.Event('blur'));
+    check('leaving the new box empty adds nothing', setupOf().length === 2 && !!d.querySelector('#setupList li.setup-add') && setupInputs().length === 2, setupOf().length);
+    check('the Recipe details panel is gone', !d.getElementById('setupInput') && !/^Recipe$/m.test(Array.prototype.map.call(d.querySelectorAll('.panel summary'), function (s) { return s.textContent.trim(); }).join('\n')), 'still there');
+
+    // ---------- new recipe, rows and steps ----------
+    $('newBtn').click();
+    check('new recipe starts with Prep and Cook sections', t.bands().join() === 'Prep,Cook' && t.stepCount() === 2, t.bands().join());
+    check('new recipe has no ingredients yet', d.querySelectorAll('#sheet .ing').length === 0, d.querySelectorAll('#sheet .ing').length);
+    check('merge disabled with nothing selected', $('mergeBtn').disabled, 'enabled');
+    // The template sections are ordinary: deleting both steps leaves an empty sheet.
+    t.md(t.cellAt(0, -1).querySelector('.cell-del'));
+    t.md(t.cellAt(0, -1).querySelector('.cell-del'));
+    check('template steps can be deleted', t.stepCount() === 0 && /Empty sheet/.test($('summary').textContent), $('summary').textContent);
+
+    check('no add or delete buttons in the toolbar', !d.querySelector('.toolbar').textContent.match(/Ingredient|Step|Delete/), d.querySelector('.toolbar').textContent);
+    t.md(d.querySelector('.add-ingredient'));
+    check('+ Add ingredient opens an editor on the new row', !!t.editor() && t.editor().closest('[data-col="-1"]'), 'no editor');
+    t.type('2 eggs');
+    t.md(d.querySelector('.add-ingredient'));
+    t.type('1 cup flour');
+    t.md(d.querySelector('.add-ingredient'));
+    t.type('1/2 cup sugar');
+    var rows = w.__app.store().recipes[w.__app.store().currentId].rows.map(function (r) { return r.text; });
+    check('three ingredients typed in order', rows.join('|') === '2 eggs|1 cup flour|1/2 cup sugar', rows.join('|'));
+
+    // ---------- hover + to insert between rows, × to delete ----------
+    check('no insert handle before hovering', $('insRowBtn').hidden && $('insColBtn').hidden, 'visible');
+    t.hover(t.cellAt(-1, 0), 0.5, 0.9);
+    check('hovering near the bottom of an ingredient shows a row handle', !$('insRowBtn').hidden && /below/.test($('insRowBtn').title), $('insRowBtn').title);
+    $('insRowBtn').dispatchEvent(new w.MouseEvent('mouseenter'));
+    check('hovering the handle shows the insert guide', !$('insGuide').hidden, 'hidden');
+    t.md($('insRowBtn'));
+    check('the handle inserts a row in between and opens it', !!t.editor() && w.__app.sel().row === 1, JSON.stringify(w.__app.sel()));
+    t.type('butter');
+    check('inserted between eggs and flour', t.rowTexts() === '2 eggs|butter|1 cup flour|1/2 cup sugar', t.rowTexts());
+    t.hover(t.cellAt(-1, 0), 0.5, 0.1);
+    check('hovering near the top edge offers to insert above', /above/.test($('insRowBtn').title), $('insRowBtn').title);
+    t.md(t.cellAt(-1, 1).querySelector('.cell-del'));
+    check('× deletes that ingredient', t.rowTexts() === '2 eggs|1 cup flour|1/2 cup sugar', t.rowTexts());
+    check('deleting offers undo', /Deleted 1 ingredient/.test($('msg').textContent) && !!$('msg').querySelector('button'), $('msg').textContent);
+    check('× has no text of its own', t.cellAt(-1, 0).textContent === '2 eggs', t.cellAt(-1, 0).textContent);
+
+    t.md(d.querySelector('.ghost-col'));
+    check('ghost column adds a step', t.stepCount() === 1 && t.bands().join() === 'Steps', t.stepCount() + ' ' + t.bands().join());
+    check('new step selects its first cell', w.__app.sel().col === 0 && w.__app.sel().row === 0, JSON.stringify(w.__app.sel()));
+
+    // ---------- typing into cells ----------
+    t.md(t.cellAt(0, 1));
+    t.key(t.active(), 'w');
+    check('typing a letter starts editing with that letter', t.editor() && t.editor().value === 'w', t.editor() && t.editor().value);
+    t.type('whisk');
+    check('Enter saves the cell', t.cellAt(0, 1).textContent === 'whisk', t.cellAt(0, 1).textContent);
+    check('Enter moves down', w.__app.sel().row === 2, JSON.stringify(w.__app.sel()));
+    t.key(t.active(), 'F2');
+    t.type('changed', 'Escape');
+    check('Escape cancels an edit', t.cellAt(0, 2).textContent === '', t.cellAt(0, 2).textContent);
+
+    // ---------- merge and split ----------
+    t.md(t.cellAt(0, 1));
+    t.md(t.cellAt(0, 2), { shiftKey: true });
+    check('shift-click selects two cells', /2 cells selected/.test($('selStatus').textContent), $('selStatus').textContent);
+    check('merge enabled for two cells', !$('mergeBtn').disabled, 'disabled');
+    $('mergeBtn').click();
+    var merged = t.cellAt(0, 1);
+    check('merge makes one cell over two rows', merged && merged.rowSpan === 2 && merged.textContent === 'whisk', merged && merged.rowSpan);
+    check('split enabled on a merged cell', !$('splitBtn').disabled, 'disabled');
+    t.key(t.active(), 'm', { ctrlKey: true });
+    check('Ctrl+M splits a merged cell', t.cellAt(0, 1).rowSpan === 1 && !!t.cellAt(0, 2), t.cellAt(0, 1).rowSpan);
+    $('undoBtn').click();
+    check('undo restores the merge', t.cellAt(0, 1).rowSpan === 2, t.cellAt(0, 1).rowSpan);
+    $('redoBtn').click();
+    check('redo splits again', t.cellAt(0, 1).rowSpan === 1, t.cellAt(0, 1).rowSpan);
+    $('undoBtn').click();
+
+    t.md(t.cellAt(-1, 0));
+    t.md(t.cellAt(-1, 1), { shiftKey: true });
+    check('cannot merge ingredient cells', $('mergeBtn').disabled, 'enabled');
+    t.md(t.cellAt(0, 0));
+    t.md(t.cellAt(-1, 1), { shiftKey: true });
+    check('shift-click in another column starts a new selection', w.__app.sel().col === -1 && w.__app.sel().anchor === 1, JSON.stringify(w.__app.sel()));
+
+    // ---------- step time ----------
+    t.md(t.cellAt(0, -1));
+    check('clicking a step time opens its editor', !!t.editor() && t.editor().closest('.time'), 'no editor');
+    t.type('10');
+    check('a bare number becomes minutes', t.cellAt(0, -1).textContent === '10 min', t.cellAt(0, -1).textContent);
+    check('title shows the section time', /Steps 10 min/.test($('diagramMeta').textContent), $('diagramMeta').textContent);
+
+    // ---------- sections ----------
+    t.md(t.cellAt(0, 0));
+    check('new section disabled on a section\'s first step', $('sectionBtn').disabled, 'enabled');
+    t.hover(t.cellAt(0, -1), 0.1, 0.5);
+    check('hovering the left edge of a step shows a column handle', !$('insColBtn').hidden && /left/.test($('insColBtn').title), $('insColBtn').title);
+    t.md($('insColBtn'));
+    check('inserting left puts the new step first', t.stepCount() === 2 && w.__app.sel().col === 0 && t.cellAt(1, -1).textContent === '10 min', t.cellAt(1, -1).textContent);
+    t.md(t.cellAt(0, -1).querySelector('.cell-del'));
+    check('× on a step header deletes the step', t.stepCount() === 1 && t.cellAt(0, -1).textContent === '10 min', t.stepCount());
+    t.hover(t.cellAt(0, -1), 0.9, 0.5);
+    check('hovering the right edge offers to insert right', /right/.test($('insColBtn').title), $('insColBtn').title);
+    t.md($('insColBtn'));
+    check('inserting right adds a column after it', t.stepCount() === 2 && w.__app.sel().col === 1, t.stepCount());
+    $('sectionBtn').click();
+    check('new section opens a name editor on its band', !!t.editor() && t.editor().closest('.band'), 'no editor');
+    t.type('Cook');
+    check('two bands after naming', t.bands().join() === 'Steps,Cook', t.bands().join());
+    t.md(d.querySelector('#sheet .band[data-section="0"]'));
+    t.type('Prep');
+    check('clicking a band renames it', t.bands().join() === 'Prep,Cook', t.bands().join());
+    check('a later section sits right of an earlier one', t.cellAt(1, -1).classList.contains('sec-1') && t.cellAt(0, -1).classList.contains('sec-0'), 'colours');
+
+    t.md(t.cellAt(1, 0));
+    t.key(t.active(), 'ArrowLeft', { altKey: true });
+    check('Alt+Left moves a step across the boundary into Prep', t.bands().join() === 'Prep' && w.__app.sel().col === 1, t.bands().join());
+    $('undoBtn').click();
+    check('undo brings Cook back', t.bands().join() === 'Prep,Cook', t.bands().join());
+
+    // ---------- context menu ----------
+    var target = t.cellAt(1, 0);
+    t.md(target, { button: 2 });
+    target.dispatchEvent(new w.MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 300, clientY: 300 }));
+    var menu = $('menu');
+    var labels = Array.prototype.map.call(menu.querySelectorAll('.menu-item'), function (b) { return b.textContent; });
+    check('right-click opens the menu', !menu.hidden && labels.length > 8, labels.length);
+    var del = Array.prototype.filter.call(menu.querySelectorAll('.menu-item'), function (b) { return /^Delete step/.test(b.textContent); })[0];
+    del.click();
+    check('menu Delete step removes the column and its section', t.stepCount() === 1 && t.bands().join() === 'Prep' && menu.hidden, t.stepCount());
+    check('snackbar offers undo', /Deleted step 2/.test($('msg').textContent) && !!$('msg').querySelector('button'), $('msg').textContent);
+    $('msg').querySelector('button').click();
+    check('snackbar undo restores the step', t.stepCount() === 2, t.stepCount());
+
+    // ---------- keyboard ----------
+    t.md(t.cellAt(0, 0));
+    t.key(t.active(), 'ArrowLeft');
+    check('ArrowLeft moves into the ingredient column', w.__app.sel().col === -1, JSON.stringify(w.__app.sel()));
+    // Rows 2 and 3 share the merged "whisk" cell, so row 1 cannot move between them.
+    t.key(t.active(), 'ArrowDown', { altKey: true });
+    check('Alt+Down at a merge edge first joins the merged cell', /"2 eggs" joined "whisk"/.test($('msg').textContent) && t.rowTexts() === '2 eggs|1 cup flour|1/2 cup sugar' && t.cellAt(0, 0).rowSpan === 3, $('msg').textContent);
+    check('joining nudges the ingredient', t.cellAt(-1, 0).classList.contains('nudge-down'), t.cellAt(-1, 0).className);
+    $('undoBtn').click();
+    t.key(t.active(), 'ArrowDown');
+    t.key(t.active(), 'ArrowDown', { altKey: true });
+    rows = w.__app.store().recipes[w.__app.store().currentId].rows.map(function (r) { return r.text; });
+    check('Alt+Down moves an ingredient inside a merge', rows.join('|') === '2 eggs|1/2 cup sugar|1 cup flour' && w.__app.sel().row === 2, rows.join('|'));
+    t.key(t.active(), 'ArrowUp', { altKey: true });
+    // ---------- dragging ingredients ----------
+    // Flour (row 2) is the top row of the merged "whisk" cell. Drag it up.
+    var grip = t.cellAt(-1, 1).querySelector('.row-grip');
+    check('each ingredient has a drag grip', !!grip && t.cellAt(-1, 1).textContent === '1 cup flour', 'no grip');
+    var gy = grip.getBoundingClientRect().top + 10;
+    var undoBefore = w.__app.undoCount();
+    grip.dispatchEvent(new w.MouseEvent('mousedown', { bubbles: true, cancelable: true, button: 0, clientY: gy }));
+    check('drag lifts the ingredient', t.cellAt(-1, 1).classList.contains('drag-lift') && d.body.classList.contains('row-dragging'), t.cellAt(-1, 1).className);
+    d.dispatchEvent(new w.MouseEvent('mousemove', { bubbles: true, clientY: gy - 5 }));
+    check('a tiny drag changes nothing', t.cellAt(0, 1).rowSpan === 2, t.cellAt(0, 1).rowSpan);
+    d.dispatchEvent(new w.MouseEvent('mousemove', { bubbles: true, clientY: gy - 14 }));
+    check('a small drag past the edge leaves the merged cell, row stays',
+      /"1 cup flour" left "whisk"/.test($('msg').textContent) && t.rowTexts() === '2 eggs|1 cup flour|1/2 cup sugar' && t.cellAt(0, 2).textContent === 'whisk' && t.cellAt(0, 2).rowSpan === 1,
+      $('msg').textContent);
+    d.dispatchEvent(new w.MouseEvent('mousemove', { bubbles: true, clientY: gy - 4 }));
+    check('dragging back less than a stage keeps it out', t.cellAt(0, 2).rowSpan === 1, t.cellAt(0, 1).rowSpan);
+    d.dispatchEvent(new w.MouseEvent('mousemove', { bubbles: true, clientY: gy + 2 }));
+    check('dragging back a little rejoins it', t.cellAt(0, 1).rowSpan === 2 && t.cellAt(0, 1).textContent === 'whisk', t.cellAt(0, 1).rowSpan);
+    var rowH = t.cellAt(-1, 0).getBoundingClientRect().height;
+    d.dispatchEvent(new w.MouseEvent('mousemove', { bubbles: true, clientY: gy - 12 }));
+    d.dispatchEvent(new w.MouseEvent('mousemove', { bubbles: true, clientY: gy - 12 - rowH * 0.7 }));
+    check('dragging further moves it above eggs', t.rowTexts() === '1 cup flour|2 eggs|1/2 cup sugar', t.rowTexts());
+    check('the lifted row follows the drag', t.cellAt(-1, 0).classList.contains('drag-lift'), t.cellAt(-1, 0).className);
+    d.dispatchEvent(new w.MouseEvent('mouseup', { bubbles: true }));
+    check('dropping ends the drag and selects the ingredient', !d.body.classList.contains('row-dragging') && w.__app.sel().row === 0 && w.__app.sel().col === -1, JSON.stringify(w.__app.sel()));
+    check('the whole drag is one undo step', w.__app.undoCount() === undoBefore + 1, w.__app.undoCount() - undoBefore);
+    $('undoBtn').click();
+    check('undo puts it back', t.rowTexts() === '2 eggs|1 cup flour|1/2 cup sugar' && t.cellAt(0, 1).rowSpan === 2, t.rowTexts());
+
+    grip = t.cellAt(-1, 0).querySelector('.row-grip');
+    gy = grip.getBoundingClientRect().top + 10;
+    grip.dispatchEvent(new w.MouseEvent('mousedown', { bubbles: true, cancelable: true, button: 0, clientY: gy }));
+    d.dispatchEvent(new w.MouseEvent('mousemove', { bubbles: true, clientY: gy + 14 + rowH * 2 }));
+    check('dragging eggs down moves it through the merge', t.rowTexts() !== '2 eggs|1 cup flour|1/2 cup sugar', t.rowTexts());
+    d.dispatchEvent(new w.KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+    check('Escape cancels the drag', t.rowTexts() === '2 eggs|1 cup flour|1/2 cup sugar' && t.cellAt(0, 1).rowSpan === 2 && w.__app.undoCount() === undoBefore, t.rowTexts());
+    w.__app.select(-1, 1, false);
+    t.key(t.active(), 'ArrowRight');
+    t.key(t.active(), 'ArrowUp');
+    t.key(t.active(), 'ArrowUp');
+    check('ArrowUp from the first row reaches the step time', w.__app.sel().row === -1, JSON.stringify(w.__app.sel()));
+    t.key(t.active(), 'Delete');
+    check('Delete clears the time', t.cellAt(0, -1).textContent.indexOf('min') < 0, t.cellAt(0, -1).textContent);
+    t.md(t.cellAt(0, 1));
+    t.key(t.active(), 'Delete');
+    check('Delete clears a cell', t.cellAt(0, 1).textContent === '', t.cellAt(0, 1).textContent);
+
+    // ---------- deleting rows ----------
+    // A new step at a section boundary joins the section on the side you hovered.
+    t.hover(t.cellAt(1, -1), 0.1, 0.5);
+    t.md($('insColBtn'));
+    check('inserting left of the first Cook step joins Cook', t.cellAt(1, -1).classList.contains('sec-1') && t.stepCount() === 3, t.cellAt(1, -1).className);
+    $('undoBtn').click();
+    t.hover(t.cellAt(0, -1), 0.9, 0.5);
+    t.md($('insColBtn'));
+    check('inserting right of the last Prep step joins Prep', t.cellAt(1, -1).classList.contains('sec-0') && t.cellAt(2, -1).classList.contains('sec-1'), t.cellAt(1, -1).className);
+    $('undoBtn').click();
+
+    t.md(t.cellAt(-1, 2).querySelector('.cell-del'));
+    check('× removes the last ingredient', d.querySelectorAll('#sheet .ing').length === 2, d.querySelectorAll('#sheet .ing').length);
+
+    // ---------- saving and export ----------
+    var saved = JSON.parse(w.localStorage.getItem('actionDiagram.v2'));
+    var cur = saved.recipes[saved.currentId];
+    check('saved to localStorage in the sheet format', saved.order.length === 3 && cur.sections.length === 2 && cur.rows.length === 2, JSON.stringify(cur.sections.length));
+    var G = w.RecipeGrid;
+    var before = JSON.stringify(G.exportRecipe(cur));
+    check('export/import round trip', JSON.stringify(G.exportRecipe(G.normalizeRecipe(JSON.parse(before)))) === before, 'differs');
+
+    w.confirm = function () { return true; };
+    $('delBtn').click();
+    check('delete recipe', $('recipeSelect').options.length === 2, $('recipeSelect').options.length);
+
+    // ---------- toolbar undo/redo, sections, moving cells ----------
+    var app = w.__app;
+    app.store().recipes[app.store().currentId] = G.normalizeRecipe({
+      name: 'T', ingredients: ['a', 'b', 'c', 'd'],
+      sections: [
+        { name: 'Prep', steps: [{ cells: ['x', '', { text: 'm', rows: 2 }] }] },
+        { name: 'Cook', steps: [{ cells: ['', '', '', ''] }] },
+        { name: 'Plate', steps: [{ cells: ['', '', '', ''] }] }
+      ]
+    });
+    app.render();
+    var colShape = function (c) { return G.column(app.store().recipes[app.store().currentId], c).step.cells.map(function (x) { return x.text + '/' + x.span; }).join(); };
+    var labelsOf = function () { return Array.prototype.map.call($('menu').querySelectorAll('.menu-item'), function (b) { return b.textContent; }); };
+    var ctxBand = function (si) {
+      var b = d.querySelector('#sheet .band[data-section="' + si + '"]');
+      b.dispatchEvent(new w.MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 300, clientY: 300 }));
+    };
+    var pickItem = function (re) {
+      Array.prototype.filter.call($('menu').querySelectorAll('.menu-item'), function (b) { return re.test(b.textContent); })[0].click();
+    };
+    check('undo and redo sit in the sheet toolbar', !!$('undoBtn').closest('.toolbar') && !!$('redoBtn').closest('.toolbar') && $('undoBtn').textContent.trim() === 'Undo', 'elsewhere');
+
+    // sections
+    check('each band has a remove ×', d.querySelectorAll('#sheet .band .cell-del').length === 3, d.querySelectorAll('#sheet .band .cell-del').length);
+    t.md(d.querySelector('#sheet .band[data-section="1"] .cell-del'));
+    check('× on a band removes the section, the left one inherits its steps', t.bands().join() === 'Prep,Plate' && t.stepCount() === 3, t.bands().join());
+    check('removing says where the steps went', /Removed "Cook".*"Prep"/.test($('msg').textContent), $('msg').textContent);
+    $('undoBtn').click();
+    check('undo brings the section back', t.bands().join() === 'Prep,Cook,Plate', t.bands().join());
+    t.md(d.querySelector('#sheet .band[data-section="0"] .cell-del'));
+    check('removing the first section gives its steps to the next', t.bands().join() === 'Cook,Plate' && t.stepCount() === 3, t.bands().join());
+    $('undoBtn').click();
+    ctxBand(2);
+    check('band menu offers merge and remove', /Merge with previous/.test(labelsOf().join()) && /Merge with next/.test(labelsOf().join()) && /Remove section/.test(labelsOf().join()), labelsOf().join());
+    pickItem(/^Merge with previous/);
+    check('merging keeps the left title', t.bands().join() === 'Prep,Cook' && t.stepCount() === 3, t.bands().join());
+    $('undoBtn').click();
+    ctxBand(0);
+    check('the first section cannot merge with a previous one', Array.prototype.filter.call($('menu').querySelectorAll('.menu-item'), function (b) { return /^Merge with previous/.test(b.textContent); })[0].disabled, 'enabled');
+    d.dispatchEvent(new w.KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    $('menu').hidden = true;
+
+    // empty cells stay unmerged
+    app.select(1, 0, false);
+    app.select(1, 2, true);
+    check('Merge is disabled when every selected cell is empty', $('mergeBtn').disabled === true, 'enabled');
+    t.key(t.active(), 'm', { ctrlKey: true });
+    check('Ctrl+M on empty cells explains why not', /stay unmerged/.test($('msg').textContent) && colShape(1) === '/1,/1,/1,/1', $('msg').textContent + colShape(1));
+    t.md(t.cellAt(0, 2));
+    check('the merged m cell spans two rows', t.cellAt(0, 2).rowSpan === 2, t.cellAt(0, 2).rowSpan);
+    t.key(t.active(), 'Delete');
+    check('clearing a merged cell splits it', colShape(0) === 'x/1,/1,/1,/1' && /split/.test($('msg').textContent), colShape(0));
+    $('undoBtn').click();
+    check('undo restores the merged cell', colShape(0) === 'x/1,/1,m/2', colShape(0));
+
+    // moving cells
+    check('filled cells have a move grip, empty ones do not', !!t.cellAt(0, 0).querySelector('.cell-grip') && !t.cellAt(0, 1).querySelector('.cell-grip') && !!t.cellAt(0, 2).querySelector('.cell-grip'), 'grips');
+    var dragTo = function (grip, target, fx, fy, release) {
+      target.scrollIntoView({ block: 'center', inline: 'center' });
+      var gr = grip.getBoundingClientRect();
+      grip.dispatchEvent(new w.MouseEvent('mousedown', { bubbles: true, cancelable: true, button: 0, clientX: gr.left + 2, clientY: gr.top + 2 }));
+      var r = target.getBoundingClientRect();
+      d.dispatchEvent(new w.MouseEvent('mousemove', { bubbles: true, clientX: r.left + r.width * fx, clientY: r.top + r.height * fy }));
+      if (release) d.dispatchEvent(new w.MouseEvent('mouseup', { bubbles: true }));
+    };
+    var undoN = app.undoCount();
+    dragTo(t.cellAt(0, 0).querySelector('.cell-grip'), t.cellAt(1, 1), 0.5, 0.5, false);
+    check('dragging shows the drop area', t.cellAt(1, 1).classList.contains('drop-ok') && d.body.classList.contains('cell-dragging') && !!d.querySelector('.drag-chip') && t.cellAt(0, 0).classList.contains('cell-lifted'), t.cellAt(1, 1).className);
+    d.dispatchEvent(new w.MouseEvent('mouseup', { bubbles: true }));
+    check('dropping moves the cell to the empty area in another step', colShape(0) === '/1,/1,m/2' && colShape(1) === '/1,x/1,/1,/1' && !d.querySelector('.drag-chip') && !d.body.classList.contains('cell-dragging'), colShape(0) + ' ' + colShape(1));
+    check('the moved cell is selected', app.sel().col === 1 && app.sel().row === 1, JSON.stringify(app.sel()));
+    check('the move is one undo step', app.undoCount() === undoN + 1, app.undoCount() - undoN);
+    $('undoBtn').click();
+    check('undo puts the cell back', colShape(0) === 'x/1,/1,m/2' && colShape(1) === '/1,/1,/1,/1', colShape(0));
+
+    dragTo(t.cellAt(0, 2).querySelector('.cell-grip'), t.cellAt(1, 3), 0.5, 0.5, false);
+    check('a merged cell that does not fit shows a red drop area', t.cellAt(1, 3).classList.contains('drop-bad'), t.cellAt(1, 3).className);
+    d.dispatchEvent(new w.MouseEvent('mouseup', { bubbles: true }));
+    check('a bad drop changes nothing and says why', colShape(0) === 'x/1,/1,m/2' && /fit/.test($('msg').textContent), $('msg').textContent);
+    dragTo(t.cellAt(0, 2).querySelector('.cell-grip'), t.cellAt(1, 1), 0.5, 0.5, true);
+    check('a merged cell moves with its height', colShape(0) === 'x/1,/1,/1,/1' && colShape(1) === '/1,m/2,/1', colShape(0) + ' ' + colShape(1));
+    $('undoBtn').click();
+    dragTo(t.cellAt(0, 0).querySelector('.cell-grip'), t.cellAt(0, 2), 0.5, 0.5, false);
+    check('dropping on a filled cell is red', t.cellAt(0, 2).classList.contains('drop-bad'), t.cellAt(0, 2).className);
+    d.dispatchEvent(new w.KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+    check('Escape cancels a cell drag', colShape(0) === 'x/1,/1,m/2' && !d.body.classList.contains('cell-dragging') && !d.querySelector('.drop-bad'), colShape(0));
+    $('viewModeBtn').click();
+    check('view mode hides the cell grips', !d.querySelector('.cell-grip') || w.getComputedStyle(d.querySelector('.cell-grip')).display === 'none', 'visible');
+    $('editModeBtn').click();
+
+    // ---------- migration: reload with only old-format saved data ----------
+    var oldStore = {
+      currentId: 'a', order: ['a'],
+      recipes: { a: { name: 'Old toast', servings: 1, setup: [], sections: ['Prep', 'Cook'], tree: [
+        { id: 'n1', type: 'action', action: 'toast', section: 'Cook', minutes: 3, inputs: [
+          { id: 'n2', type: 'action', action: 'slice', section: 'Prep', inputs: [{ id: 'n3', type: 'ingredient', text: 'bread' }] }
+        ] }
+      ] } }
+    };
+    w.localStorage.removeItem('actionDiagram.v2');
+    w.localStorage.setItem('actionDiagram.v1', JSON.stringify(oldStore));
+    phase = 2;
+    frame.src = '../index.html?again';
+  }
+
+  function migration() {
+    var t = tools(), $ = t.$;
+    check('old saved recipes are converted on load', $('recipeSelect').options.length === 1 && $('diagramTitle').textContent === 'Old toast', $('diagramTitle').textContent);
+    check('converted recipe keeps its sections', t.bands().join() === 'Prep,Cook', t.bands().join());
+    check('converted step time moves to the header', t.cellAt(1, -1).textContent === '3 min', t.cellAt(1, -1).textContent);
+    check('converted cells keep their text', t.cellAt(0, 0).textContent === 'slice' && t.cellAt(1, 0).textContent === 'toast', 'text');
+    finish();
+  }
+})();
+</script>
+</body>
+</html>

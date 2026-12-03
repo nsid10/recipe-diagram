@@ -1,0 +1,283 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Sheet model tests</title>
+<!-- Run with: msedge --headless --allow-file-access-from-files --dump-dom grid.test.html -->
+</head>
+<body>
+<pre id="out">running...</pre>
+<script src="../js/legacy/tree.js"></script>
+<script src="../js/legacy/layout.js"></script>
+<script src="../js/grid.js"></script>
+<script>
+function load(path) { return fetch(path).then(function (r) { return r.json(); }); }
+
+// The recipes in samples/ are the fixtures. files[1] is Chicken Massaman, files[2] is Butter Chicken.
+Promise.all([
+  null,
+  load('../samples/chicken-massaman.json'),
+  load('../samples/butter-chicken.json')
+]).then(run).catch(function (e) {
+  document.getElementById('out').textContent = 'FAIL could not load files: ' + e + '\n1 FAILED';
+});
+
+function run(files) {
+  var G = window.RecipeGrid;
+  var lines = [], failed = 0;
+  function check(name, cond, detail) {
+    if (!cond) failed++;
+    lines.push((cond ? 'PASS ' : 'FAIL ') + name + (cond ? '' : '  -> ' + JSON.stringify(detail)));
+  }
+  function eq(name, actual, expected) {
+    var a = JSON.stringify(actual), e = JSON.stringify(expected);
+    check(name, a === e, { actual: actual, expected: expected });
+  }
+  // Compact picture of one step: "text/span" per cell.
+  function shape(r, c) { return G.column(r, c).step.cells.map(function (x) { return x.text + '/' + x.span; }); }
+  function spansOk(r) {
+    return G.columns(r).every(function (c) {
+      var n = 0;
+      c.step.cells.forEach(function (x) { n += x.span; });
+      return n === r.rows.length;
+    });
+  }
+  function sheet(rows, sections) {
+    return G.normalizeRecipe({ name: 't', ingredients: rows, sections: sections });
+  }
+
+  try {
+    // ---------- samples ----------
+    var butter = G.normalizeRecipe(files[2]);
+    var massaman = G.normalizeRecipe(files[1]);
+    eq('butter chicken: 24 ingredients, 11 steps', [butter.rows.length, G.columns(butter).length], [24, 11]);
+    eq('butter chicken: Prep has three steps, Cook eight', butter.sections.map(function (s) { return s.name + ':' + s.steps.length; }), ['Prep:3', 'Cook:8']);
+    eq('butter chicken: step times', G.columns(butter).map(function (c) { return c.step.time; }),
+      ['10 min', '12 hr', '', '6 min', '6 min', '1 min', '20 sec', '10–15 min', '2 min', '1 min', '8–10 min']);
+    eq('butter chicken: the marinade merges nine rows', shape(butter, 1).slice(0, 2), ['mix, cover and chill/9', '/1']);
+    eq('butter chicken: the last step covers every row', shape(butter, 10), ['add chicken and juices, simmer until cooked through and bubbling/24']);
+    check('butter chicken: every step covers every row', spansOk(butter));
+    check('butter chicken: no empty cell is merged', G.columns(butter).every(function (c) {
+      return c.step.cells.every(function (x) { return x.text || x.span === 1; });
+    }));
+    eq('butter chicken: ingredients that enter at the same cell are grouped', G.entryGroups(butter).map(function (g) { return g.group; }),
+      [0, 1, 1, 1, 1, 1, 1, 1, 1, 2, 3, 4, 5, 5, 6, 6, 6, 7, 7, 7, 8, 9, 9, 9]);
+    eq('butter chicken: the marinade group enters in Prep, the sauce groups in Cook', [G.entryGroups(butter)[1].section, G.entryGroups(butter)[17].section], [0, 1]);
+    eq('massaman: 13 ingredients, 7 steps', [massaman.rows.length, G.columns(massaman).length], [13, 7]);
+    eq('massaman: prep is one step, cook six', massaman.sections.map(function (s) { return s.steps.length; }), [1, 6]);
+    check('massaman: every step covers every row', spansOk(massaman));
+    var eg = G.entryGroups(massaman);
+    eq('massaman: ingredients that enter at the same cell are grouped', eg.map(function (g) { return g.group; }),
+      [0, 0, 1, 2, 2, 2, 2, 3, 4, 5, 6, 7, 8]);
+    eq('massaman: a group knows the section where it enters', [eg[0].section, eg[3].section], [1, 0]);
+    var lone = sheet(['a', 'b'], [{ name: 'S', steps: [{ cells: [{ text: '', rows: 2 }] }] }]);
+    eq('ingredients with no action are not grouped', G.entryGroups(lone).map(function (g) { return g.group + ':' + g.col; }), ['0:-1', '1:-1']);
+    var notPrep = function (name) { return /^prep/i.test(name); };
+    var lanes = G.flowLanes(massaman, notPrep).map(function (l) { return [l.from, l.to, l.first, l.last]; });
+    eq('massaman: lanes from ingredients run to where each group enters',
+      lanes.filter(function (l) { return l[0] === -1; }), [[-1, 1, 0, 1], [-1, 2, 2, 2], [-1, 5, 11, 11], [-1, 1, 12, 12]]);
+    eq('massaman: lanes from steps run to the next step that uses the result',
+      lanes.filter(function (l) { return l[0] >= 0; }),
+      [[0, 3, 3, 6], [0, 4, 7, 7], [0, 4, 8, 8], [0, 5, 9, 9], [0, 5, 10, 10], [1, 6, 12, 12]]);
+    eq('massaman: a Prep result flowing into Cook knows both sections',
+      G.flowLanes(massaman, notPrep).filter(function (l) { return l.from === 0 && l.first === 7; }).map(function (l) { return [l.source, l.target]; }), [[0, 1]]);
+    var twoPrep = sheet(['a', 'b'], [{ name: 'Prep', steps: [{ cells: ['', 'cut'] }, { cells: ['wash', ''] }] }, { name: 'Cook', steps: [{ cells: [{ text: 'fry', rows: 2 }] }] }]);
+    eq('no ingredient lane into a Prep step, even past the first column',
+      [G.flowLanes(twoPrep).filter(function (l) { return l.from < 0; }).length, G.flowLanes(twoPrep, notPrep).filter(function (l) { return l.from < 0; }).length], [1, 0]);
+    var touching = sheet(['a'], [{ name: 'Cook', steps: [{ cells: ['chop'] }, { cells: ['fry'] }, { cells: ['serve'] }] }]);
+    eq('neighbouring steps need no lane', G.flowLanes(touching).length, 0);
+    eq('massaman: totals per section', G.totals(massaman).sections.map(function (s) { return s.minutes; }), [20, 23]);
+
+    // ---------- legacy (old tree format) conversion ----------
+    // Small inline recipes: the old format only needs to keep converting, so there are no old-format files.
+    var timedOld = G.normalizeRecipe({ name: 'x', tree: [{ action: 'bake', minutes: 55, inputs: [{ text: 'a' }, { text: 'b' }] }] });
+    eq('legacy: step times move to step headers', [G.columns(timedOld)[0].step.time, shape(timedOld, 0)], ['55 min', ['bake/2']]);
+    var noSections = G.normalizeRecipe({ name: 'x', tree: [{ action: 'bake', inputs: [{ action: 'chop', inputs: [{ text: 'a' }] }, { text: 'b' }] }] });
+    eq('legacy without sections: one "Steps" section', noSections.sections.map(function (s) { return s.name; }), ['Steps']);
+    eq('legacy without sections: chop then bake', [shape(noSections, 0), shape(noSections, 1)], [['chop/1', '/1'], ['bake/2']]);
+    var phased = G.normalizeRecipe({ name: 'x', tree: [{ action: 'bake', inputs: [{ action: 'chop', phase: 'prep', inputs: [{ text: 'a' }] }] }] });
+    eq('legacy phase files become Prep and Cook', phased.sections.map(function (s) { return s.name; }), ['Prep', 'Cook']);
+
+    // ---------- export / import ----------
+    var round = G.normalizeRecipe(JSON.parse(JSON.stringify(G.exportRecipe(massaman))));
+    eq('export/import round trip', G.exportRecipe(round), G.exportRecipe(massaman));
+    var ex = G.exportRecipe(butter);
+    eq('export writes single cells as plain text', ex.sections[0].steps[0].cells.slice(0, 2), ['cut bite-size', '']);
+    eq('export writes merged cells with rows', ex.sections[0].steps[1].cells[0], { text: 'mix, cover and chill', rows: 9 });
+    eq('butter chicken: export/import round trip', G.exportRecipe(G.normalizeRecipe(JSON.parse(JSON.stringify(ex)))), ex);
+    var ragged = sheet(['a', 'b', 'c'], [{ name: 'S', steps: [{ cells: [{ text: 'x', rows: 5 }] }, { cells: ['y'] }] }]);
+    eq('import clips a merge that runs past the last row', shape(ragged, 0), ['x/3']);
+    eq('import pads a short step with empty cells', shape(ragged, 1), ['y/1', '/1', '/1']);
+    eq('import of a bare number time adds "min"', sheet([], [{ name: 'S', steps: [{ time: 5 }] }]).sections[0].steps[0].time, '5 min');
+    eq('empty sections are dropped on import', sheet(['a'], [{ name: 'A', steps: [] }, { name: 'B', steps: [{}] }]).sections.map(function (s) { return s.name; }), ['B']);
+    var b = G.blank();
+    eq('blank recipe starts with Prep and Cook, one step each', b.sections.map(function (s) { return s.name + ':' + s.steps.length; }), ['Prep:1', 'Cook:1']);
+    G.insertRow(b, 0, 'egg');
+    check('blank recipe steps grow with new rows', spansOk(b));
+
+    // ---------- rows ----------
+    var r = sheet(['a', 'b', 'c', 'd'], [{ name: 'Prep', steps: [{ cells: ['x', { text: 'm', rows: 2 }, 'z'] }] }]);
+    G.insertRow(r, 2, 'new');
+    eq('insert inside a merged cell grows it', shape(r, 0), ['x/1', 'm/3', 'z/1']);
+    eq('inserted row text', r.rows[2].text, 'new');
+    G.insertRow(r, 1, 'top');
+    eq('insert at the top edge of a merge adds a single cell', shape(r, 0), ['x/1', '/1', 'm/3', 'z/1']);
+    G.insertRow(r, r.rows.length, 'end');
+    eq('insert at the end adds a cell at the bottom', shape(r, 0), ['x/1', '/1', 'm/3', 'z/1', '/1']);
+    check('spans still cover all rows', spansOk(r));
+    G.deleteRow(r, 3);
+    eq('delete a row inside a merge shrinks it', shape(r, 0), ['x/1', '/1', 'm/2', 'z/1', '/1']);
+    G.deleteRow(r, 0);
+    eq('delete a single-cell row removes the cell', shape(r, 0), ['/1', 'm/2', 'z/1', '/1']);
+    check('delete row of nothing is refused', !!G.deleteRow(r, 99).error);
+
+    var mv = sheet(['a', 'b', 'c'], [{ name: 'S', steps: [{ cells: ['1', '2', '3'] }, { cells: [{ text: 'm', rows: 2 }, 'q'] }] }]);
+    var mres = G.moveRow(mv, 0, 1);
+    eq('move row down inside a shared merge', [mres.ok, mv.rows.map(function (x) { return x.text; }), shape(mv, 0), shape(mv, 1)],
+      [true, ['b', 'a', 'c'], ['2/1', '1/1', '3/1'], ['m/2', 'q/1']]);
+    // "a" is now the bottom row of merge "m": moving down first leaves the merge in place.
+    var ex = G.moveRow(mv, 1, 1);
+    eq('moving off a merge edge first leaves the merge, row stays', [ex.kind, ex.row, ex.steps, mv.rows.map(function (x) { return x.text; }), shape(mv, 1)],
+      ['exit', 1, [{ step: 2, text: 'm' }], ['b', 'a', 'c'], ['m/1', '/1', 'q/1']]);
+    var mv2 = G.moveRow(mv, 1, 1);
+    eq('the next press moves it', [mv2.kind, mv2.row, mv.rows.map(function (x) { return x.text; }), shape(mv, 0), shape(mv, 1)],
+      ['move', 2, ['b', 'c', 'a'], ['2/1', '3/1', '1/1'], ['m/1', 'q/1', '/1']]);
+    check('move past the last row is refused', !!G.moveRow(mv, 2, 1).error);
+    check('move past the first row is refused', !!G.moveRow(mv, 0, -1).error);
+
+    var en = sheet(['a', 'b', 'c'], [{ name: 'S', steps: [{ cells: ['', { text: 'm', rows: 2 }] }] }]);
+    var e1 = G.moveRow(en, 0, 1);
+    eq('moving into a merge first joins it, row stays', [e1.kind, e1.row, shape(en, 0), en.rows.map(function (x) { return x.text; })],
+      ['enter', 0, ['m/3'], ['a', 'b', 'c']]);
+    var e2 = G.moveRow(en, 0, 1);
+    eq('inside the merge it then moves freely', [e2.kind, e2.row, shape(en, 0), en.rows.map(function (x) { return x.text; })],
+      ['move', 1, ['m/3'], ['b', 'a', 'c']]);
+    var up = sheet(['a', 'b', 'c'], [{ name: 'S', steps: [{ cells: ['', { text: 'm', rows: 2 }] }] }]);
+    var u1 = G.moveRow(up, 1, -1);
+    eq('moving up off the top edge of a merge leaves it', [u1.kind, shape(up, 0)], ['exit', ['/1', '/1', 'm/1']]);
+    var own = sheet(['a', 'b', 'c'], [{ name: 'S', steps: [{ cells: ['x', { text: 'm', rows: 2 }] }] }]);
+    var blocked = G.moveRow(own, 0, 1);
+    check('an ingredient with its own action cannot join a merge', /own action \("x"\)/.test(blocked.error || ''), blocked);
+    eq('refused move changes nothing', shape(own, 0), ['x/1', 'm/2']);
+    // Row b ends merge p in step 1, and merge q starts right below it in step 2.
+    var multi = sheet(['a', 'b', 'c', 'd'], [{ name: 'S', steps: [{ cells: [{ text: 'p', rows: 2 }, '', ''] }, { cells: ['', '', { text: 'q', rows: 2 }] }] }]);
+    var m1 = G.moveRow(multi, 1, 1);
+    eq('leaving comes before joining when both apply', [m1.kind, shape(multi, 0), shape(multi, 1)], ['exit', ['p/1', '/1', '/1', '/1'], ['/1', '/1', 'q/2']]);
+    var m2 = G.moveRow(multi, 1, 1);
+    eq('the next press joins', [m2.kind, shape(multi, 1)], ['enter', ['/1', 'q/3']]);
+    var m3 = G.moveRow(multi, 1, 1);
+    eq('the press after that moves it inside q', [m3.kind, multi.rows.map(function (x) { return x.text; })], ['move', ['a', 'c', 'b', 'd']]);
+
+    // ---------- steps ----------
+    var s = sheet(['a', 'b'], [{ name: 'Prep', steps: [{ cells: ['p1', ''] }, { cells: ['p2', ''] }] }, { name: 'Cook', steps: [{ cells: ['c1', ''] }] }]);
+    eq('insert step right of the last prep step stays in Prep', [G.insertStep(s, 1, 1), s.sections[0].steps.length], [2, 3]);
+    eq('insert step left of the first cook step joins Cook', [G.insertStep(s, 3, -1), s.sections[1].steps.length], [3, 2]);
+    eq('insert step with no column appends to the last section', [G.insertStep(s), s.sections[1].steps.length], [5, 3]);
+    check('new steps have a cell for every row', spansOk(s));
+    var s2 = sheet(['a'], [{ name: 'Prep', steps: [{ cells: ['p1'] }, { cells: ['p2'] }] }, { name: 'Cook', steps: [{ cells: ['c1'] }] }]);
+    G.moveStep(s2, 0, 1);
+    eq('move step within a section swaps', shape(s2, 0).concat(shape(s2, 1)), ['p2/1', 'p1/1']);
+    var cross = G.moveStep(s2, 1, 1);
+    eq('move step right across a boundary joins the next section', [cross.crossed, s2.sections[0].steps.length, s2.sections[1].steps.length, cross.col], ['Cook', 1, 2, 1]);
+    var cross2 = G.moveStep(s2, 0, 1);
+    eq('moving the last step out of a section removes the empty section', [s2.sections.length, s2.sections[0].name, cross2.col], [1, 'Cook', 0]);
+    check('move past the last step is refused', !!G.moveStep(s2, 2, 1).error);
+    var d = sheet(['a'], [{ name: 'A', steps: [{ cells: ['1'] }] }, { name: 'B', steps: [{ cells: ['2'] }] }]);
+    G.deleteStep(d, 0);
+    eq('deleting the only step of a section removes the section', d.sections.map(function (x) { return x.name; }), ['B']);
+    G.deleteStep(d, 0);
+    eq('deleting the last step keeps one empty section', [d.sections.length, d.sections[0].steps.length], [1, 0]);
+
+    // ---------- merge / split ----------
+    var g = sheet(['a', 'b', 'c', 'd'], [{ name: 'S', steps: [{ cells: ['x', 'y', '', 'w'] }] }]);
+    var mg = G.merge(g, 0, 0, 2);
+    eq('merge three cells', [shape(g, 0), mg.start, mg.end, mg.joined], [['x y/3', 'w/1'], 0, 2, true]);
+    var grow = G.merge(g, 0, 1, 3);
+    eq('merge grows to cover a partly selected merged cell', [shape(g, 0), grow.start, grow.end], [['x y w/4'], 0, 3]);
+    check('merge one cell is refused', /two or more/.test(G.merge(g, 0, 1, 2).error || ''));
+    check('merge in the ingredient column is refused', !!G.merge(g, -1, 0, 1).error);
+    var sp = G.split(g, 0, 2, 2);
+    eq('split keeps the text in the top cell', [sp.count, shape(g, 0)], [1, ['x y w/1', '/1', '/1', '/1']]);
+    check('split with nothing merged is refused', !!G.split(g, 0, 0, 3).error);
+    var two = sheet(['a', 'b', 'c', 'd'], [{ name: 'S', steps: [{ cells: [{ text: 'm', rows: 2 }, { text: 'n', rows: 2 }] }] }]);
+    eq('split two merged cells at once', [G.split(two, 0, 0, 3).count, shape(two, 0)], [2, ['m/1', '/1', 'n/1', '/1']]);
+
+    // ---------- text, clear, time ----------
+    var t = sheet(['a', 'b'], [{ name: 'S', steps: [{ cells: [{ text: 'm', rows: 2 }] }] }]);
+    G.setText(t, 0, 1, '  stir  ');
+    eq('set text on any row of a merged cell edits that cell', shape(t, 0), ['stir/2']);
+    G.setText(t, -1, 0, 'eggs');
+    eq('set text in the ingredient column', t.rows[0].text, 'eggs');
+    G.clear(t, 0, 0, 0);
+    eq('clear empties the cell and splits the merge', shape(t, 0), ['/1', '/1']);
+    G.setTime(t, 0, '12');
+    eq('time: a bare number gets "min"', G.column(t, 0).step.time, '12 min');
+    G.setTime(t, 0, 'overnight');
+    eq('time: free text is kept', G.column(t, 0).step.time, 'overnight');
+    eq('parse minutes', ['5', '5 min', '1 h 30 min', '1:30', '2-3 min', '2 hours', 'overnight', ''].map(G.parseMinutes), [5, 5, 90, 90, 3, 120, 0, 0]);
+    eq('format minutes', [5, 60, 65, 0].map(G.formatMinutes), ['5 min', '1 h', '1 h 5 min', '']);
+
+    // ---------- sections ----------
+    var x = sheet(['a'], [{ name: 'Steps', steps: [{ cells: ['1'] }, { cells: ['2'] }, { cells: ['3'] }, { cells: ['4'] }] }]);
+    var ns = G.splitSection(x, 2, 'Cook');
+    eq('new section from step 3', [ns.section, x.sections.map(function (q) { return q.name + ':' + q.steps.length; })], [1, ['Steps:2', 'Cook:2']]);
+    check('new section on the first step of a section is refused', /already starts/.test(G.splitSection(x, 2).error || ''));
+    G.splitSection(x, 3);
+    eq('default name for a new section', x.sections[2].name, 'Section 3');
+    G.renameSection(x, 0, '  Prep ');
+    eq('rename section trims', x.sections[0].name, 'Prep');
+    eq('step order is unchanged by sections', G.columns(x).map(function (c) { return c.step.cells[0].text; }), ['1', '2', '3', '4']);
+    G.joinSection(x, 2);
+    eq('join removes a boundary', x.sections.map(function (q) { return q.name + ':' + q.steps.length; }), ['Prep:2', 'Cook:2']);
+    check('join the first section is refused', !!G.joinSection(x, 0).error);
+    eq('totals with no times', G.totals(x).total, 0);
+
+    // ---------- remove section ----------
+    var secInfo = function (q) { return q.name + ':' + q.steps.length; };
+    var rs = sheet(['a'], [{ name: 'A', steps: [{ cells: ['1'] }] }, { name: 'B', steps: [{ cells: ['2'] }, { cells: ['3'] }] }, { name: 'C', steps: [{ cells: ['4'] }] }]);
+    var rm = G.removeSection(rs, 1);
+    eq('remove: the section on the left inherits the steps', [rs.sections.map(secInfo), rm.steps], [['A:3', 'C:1'], 2]);
+    eq('remove keeps step order', G.columns(rs).map(function (c) { return c.step.cells[0].text; }), ['1', '2', '3', '4']);
+    G.removeSection(rs, 0);
+    eq('remove the first section: the next one takes its steps', [rs.sections.map(secInfo), G.columns(rs).map(function (c) { return c.step.cells[0].text; })],
+      [['C:4'], ['1', '2', '3', '4']]);
+    check('remove the only section is refused', !!G.removeSection(rs, 0).error);
+    check('remove a missing section is refused', !!G.removeSection(rs, 5).error);
+
+    // ---------- empty cells stay unmerged ----------
+    var em = sheet(['a', 'b', 'c'], [{ name: 'S', steps: [{ cells: [{ text: '', rows: 3 }] }] }]);
+    eq('import splits merged empty cells', shape(em, 0), ['/1', '/1', '/1']);
+    var mem = sheet(['a', 'b', 'c'], [{ name: 'S', steps: [{ cells: ['', '', ''] }] }]);
+    check('merging only empty cells is refused', /stay unmerged/.test(G.merge(mem, 0, 0, 2).error || ''));
+    eq('refused merge changes nothing', shape(mem, 0), ['/1', '/1', '/1']);
+    var cl = sheet(['a', 'b', 'c'], [{ name: 'S', steps: [{ cells: [{ text: 'm', rows: 3 }] }] }]);
+    var clr = G.clear(cl, 0, 1, 1);
+    eq('clear splits the emptied merged cell', [shape(cl, 0), clr.split], [['/1', '/1', '/1'], 1]);
+    var st = sheet(['a', 'b'], [{ name: 'S', steps: [{ cells: [{ text: 'm', rows: 2 }] }] }]);
+    G.setText(st, 0, 0, '');
+    eq('emptying a merged cell by typing splits it', shape(st, 0), ['/1', '/1']);
+
+    // ---------- move a cell to an empty area ----------
+    var mc = sheet(['a', 'b', 'c', 'd'], [{ name: 'S', steps: [{ cells: ['x', '', { text: 'm', rows: 2 }] }, { cells: ['', '', '', 'q'] }] }]);
+    var m1 = G.moveCell(mc, 0, 0, 1, 1);
+    eq('move a cell to another step', [m1.ok, shape(mc, 0), shape(mc, 1)], [true, ['/1', '/1', 'm/2'], ['/1', 'x/1', '/1', 'q/1']]);
+    var m2 = G.moveCell(mc, 0, 2, 0, 0);
+    eq('a merged cell keeps its height when moved', [m2.span, shape(mc, 0)], [2, ['m/2', '/1', '/1']]);
+    var m3 = G.moveCell(mc, 0, 0, 0, 1);
+    eq('a cell can slide within its own step, over its old place', [m3.ok, shape(mc, 0)], [true, ['/1', 'm/2', '/1']]);
+    check('dropping on a filled cell is refused', /not empty/.test(G.moveCell(mc, 1, 3, 1, 1).error || ''));
+    check('moving an empty cell is refused', /empty/.test(G.moveCell(mc, 0, 0, 1, 0).error || ''));
+    check('a merged cell that does not fit is refused', /fit/.test(G.moveCell(mc, 0, 1, 1, 3).error || ''));
+    check('dropping a merged cell partly on a filled cell is refused', !!G.moveCell(mc, 0, 1, 1, 2).error);
+    check('refused moves change nothing', shape(mc, 0).join() === '/1,m/2,/1' && shape(mc, 1).join() === '/1,x/1,/1,q/1', [shape(mc, 0), shape(mc, 1)]);
+    check('every step still spans all rows after moves', spansOk(mc));
+  } catch (e) {
+    check('no exception', false, e && e.stack || String(e));
+  }
+
+  lines.push(failed ? failed + ' FAILED' : 'ALL PASSED (' + lines.length + ' checks)');
+  document.getElementById('out').textContent = lines.join('\n');
+}
+</script>
+</body>
+</html>

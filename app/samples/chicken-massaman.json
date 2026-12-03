@@ -1,0 +1,86 @@
+{
+  "name": "Chicken Massaman",
+  "servings": 4,
+  "setup": [
+    "Use a Dutch oven or extra large skillet",
+    "Open windows and run a fan. The curry paste is strong"
+  ],
+  "ingredients": [
+    "3 Tbs. vegetable oil",
+    "4 oz Massaman curry paste",
+    "14 oz unsweetened coconut cream, full fat",
+    "1/2 tsp. ginger",
+    "2 Tbs. brown sugar",
+    "1 Tbs. lime juice",
+    "1 Tbs. Worcestershire sauce",
+    "1 onion",
+    "1 pound chicken",
+    "4 medium potatoes",
+    "2 carrots",
+    "1 Tbs. creamy peanut butter",
+    "Jasmine or basmati rice"
+  ],
+  "sections": [
+    {
+      "name": "Prep",
+      "steps": [
+        {
+          "time": "20 min",
+          "cells": [
+            "", "", "",
+            { "text": "combine", "rows": 4 },
+            "thinly slice", "thinly slice", "peel and dice", "peel and slice",
+            "", ""
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Cook",
+      "steps": [
+        {
+          "time": "2-3 min",
+          "cells": [
+            { "text": "fry paste in oil, medium heat", "rows": 2 },
+            "", "", "", "", "", "", "", "", "", "",
+            "cook rice"
+          ]
+        },
+        {
+          "time": "",
+          "cells": [
+            { "text": "stir until blended", "rows": 3 },
+            "", "", "", "", "", "", "", "", "", ""
+          ]
+        },
+        {
+          "time": "",
+          "cells": [
+            { "text": "bring to a boil", "rows": 7 },
+            "", "", "", "", "", ""
+          ]
+        },
+        {
+          "time": "5 min",
+          "cells": [
+            { "text": "simmer until chicken is cooked through, then back to a boil", "rows": 9 },
+            "", "", "", ""
+          ]
+        },
+        {
+          "time": "15 min",
+          "cells": [
+            { "text": "stir, cover and simmer until potatoes are tender", "rows": 12 },
+            ""
+          ]
+        },
+        {
+          "time": "",
+          "cells": [
+            { "text": "serve hot over rice, garnish with cilantro and/or lime", "rows": 13 }
+          ]
+        }
+      ]
+    }
+  ]
+}

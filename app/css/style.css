@@ -1,0 +1,891 @@
+/*
+ * Modern minimal, Material 3 inspired.
+ * Colour roles follow the Material naming so the palette can be swapped in one place.
+ */
+:root {
+  color-scheme: light;
+  --primary: #2f6b4d;
+  --on-primary: #ffffff;
+  --primary-container: #b9efcc;
+  --on-primary-container: #00210f;
+  --secondary-container: #d6e8db;
+  --on-secondary-container: #112018;
+  --tertiary: #8a5a00;
+  --tertiary-container: #f9e3b4;
+  --on-tertiary-container: #2b1c00;
+  --blue: #2c5d9a;
+  --blue-container: #d3e4ff;
+  --on-blue-container: #001c38;
+  --rose: #9c3d56;
+  --rose-container: #ffd9e1;
+  --on-rose-container: #3d0016;
+  --surface: #f8faf6;
+  --surface-low: #f1f5ef;
+  --surface-container: #eaefe8;
+  --surface-high: #e3e9e1;
+  --card: #ffffff;
+  --on-surface: #191c1a;
+  --on-surface-variant: #414942;
+  --outline: #717971;
+  --outline-variant: #c1c9c0;
+  --gridline: #dde3db;
+  --error: #ba1a1a;
+  --inverse-surface: #2e312e;
+  --inverse-on-surface: #eff1ec;
+  --inverse-primary: #a2d3b3;
+  --inverse-error: #ffb4ab;
+  --shadow-1: 0 1px 2px rgba(0, 0, 0, 0.08), 0 1px 3px 1px rgba(0, 0, 0, 0.06);
+  --shadow-2: 0 1px 2px rgba(0, 0, 0, 0.1), 0 2px 6px 2px rgba(0, 0, 0, 0.08);
+  --radius-s: 8px;
+  --radius-m: 12px;
+  --radius-l: 20px;
+  --font: "Roboto", "Segoe UI", system-ui, -apple-system, sans-serif;
+}
+
+/* Dark tokens. They apply when the theme button chose dark, or, with no choice made,
+   when the system prefers dark. The block is repeated below for the explicit choice. */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --primary: #a2d3b3;
+    --on-primary: #07381f;
+    --primary-container: #1f4d35;
+    --on-primary-container: #b9efcc;
+    --secondary-container: #344a3b;
+    --on-secondary-container: #d6e8db;
+    --tertiary: #f0bf62;
+    --tertiary-container: #4d3a12;
+    --on-tertiary-container: #fbe3b0;
+    --blue: #a6c8ff;
+    --blue-container: #1d3f6b;
+    --on-blue-container: #d3e4ff;
+    --rose: #ffb1c3;
+    --rose-container: #5a2335;
+    --on-rose-container: #ffd9e1;
+    --surface: #101411;
+    --surface-low: #171b18;
+    --surface-container: #1c201d;
+    --surface-high: #262b27;
+    --card: #191d1a;
+    --on-surface: #e1e3de;
+    --on-surface-variant: #c1c9c0;
+    --outline: #8b938a;
+    --outline-variant: #414942;
+    --gridline: #2c322d;
+    --error: #ffb4ab;
+    --inverse-surface: #e1e3de;
+    --inverse-on-surface: #2e312e;
+    --inverse-primary: #2f6b4d;
+    --inverse-error: #ba1a1a;
+    --shadow-1: 0 1px 2px rgba(0, 0, 0, 0.5), 0 1px 3px 1px rgba(0, 0, 0, 0.35);
+    --shadow-2: 0 1px 2px rgba(0, 0, 0, 0.5), 0 2px 6px 2px rgba(0, 0, 0, 0.4);
+  }
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --primary: #a2d3b3;
+  --on-primary: #07381f;
+  --primary-container: #1f4d35;
+  --on-primary-container: #b9efcc;
+  --secondary-container: #344a3b;
+  --on-secondary-container: #d6e8db;
+  --tertiary: #f0bf62;
+  --tertiary-container: #4d3a12;
+  --on-tertiary-container: #fbe3b0;
+  --blue: #a6c8ff;
+  --blue-container: #1d3f6b;
+  --on-blue-container: #d3e4ff;
+  --rose: #ffb1c3;
+  --rose-container: #5a2335;
+  --on-rose-container: #ffd9e1;
+  --surface: #101411;
+  --surface-low: #171b18;
+  --surface-container: #1c201d;
+  --surface-high: #262b27;
+  --card: #191d1a;
+  --on-surface: #e1e3de;
+  --on-surface-variant: #c1c9c0;
+  --outline: #8b938a;
+  --outline-variant: #414942;
+  --gridline: #2c322d;
+  --error: #ffb4ab;
+  --inverse-surface: #e1e3de;
+  --inverse-on-surface: #2e312e;
+  --inverse-primary: #2f6b4d;
+  --inverse-error: #ba1a1a;
+  --shadow-1: 0 1px 2px rgba(0, 0, 0, 0.5), 0 1px 3px 1px rgba(0, 0, 0, 0.35);
+  --shadow-2: 0 1px 2px rgba(0, 0, 0, 0.5), 0 2px 6px 2px rgba(0, 0, 0, 0.4);
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  font: 400 14px/1.45 var(--font);
+  letter-spacing: 0.01em;
+  color: var(--on-surface);
+  background: var(--surface);
+}
+
+/* ---------- top app bar ---------- */
+.topbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 24px;
+  background: var(--surface);
+}
+.topbar h1 {
+  margin: 0 20px 0 0;
+  font-size: 20px;
+  font-weight: 500;
+  letter-spacing: 0;
+}
+.spacer { flex: 1; }
+
+/* ---------- buttons ---------- */
+button {
+  font: 500 14px/20px var(--font);
+  letter-spacing: 0.1px;
+  height: 40px;
+  padding: 0 20px;
+  border: 1px solid var(--outline);
+  border-radius: 20px;
+  background: transparent;
+  color: var(--primary);
+  cursor: pointer;
+  transition: background-color 0.15s, box-shadow 0.15s;
+}
+button:hover:not(:disabled) { background: color-mix(in srgb, var(--primary) 8%, transparent); }
+button:active:not(:disabled) { background: color-mix(in srgb, var(--primary) 12%, transparent); }
+button:disabled {
+  color: color-mix(in srgb, var(--on-surface) 38%, transparent);
+  border-color: color-mix(in srgb, var(--on-surface) 12%, transparent);
+  cursor: default;
+}
+button.text { border-color: transparent; padding: 0 12px; }
+button.tonal {
+  border-color: transparent;
+  background: var(--secondary-container);
+  color: var(--on-secondary-container);
+}
+button.tonal:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--on-secondary-container) 8%, var(--secondary-container));
+  box-shadow: var(--shadow-1);
+}
+button.primary {
+  border-color: transparent;
+  background: var(--primary);
+  color: var(--on-primary);
+}
+button.primary:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--on-primary) 8%, var(--primary));
+  box-shadow: var(--shadow-1);
+}
+button.primary:disabled,
+button.tonal:disabled {
+  background: color-mix(in srgb, var(--on-surface) 12%, transparent);
+  box-shadow: none;
+}
+button:focus-visible, summary:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+
+/* ---------- fields ---------- */
+.field {
+  display: block;
+  margin: 0 0 14px;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--on-surface-variant);
+}
+.field.inline { display: flex; align-items: center; gap: 8px; margin: 0; }
+input, select, textarea {
+  font: 400 14px/20px var(--font);
+  width: 100%;
+  padding: 9px 12px;
+  border: 1px solid var(--outline);
+  border-radius: var(--radius-s);
+  background: transparent;
+  color: var(--on-surface);
+  transition: border-color 0.15s, box-shadow 0.15s;
+}
+.field input, .field textarea, .field:not(.inline) select { display: block; margin-top: 4px; }
+input::placeholder, textarea::placeholder { color: color-mix(in srgb, var(--on-surface-variant) 70%, transparent); }
+input:hover, select:hover, textarea:hover { border-color: var(--on-surface); }
+input:focus, select:focus, textarea:focus {
+  outline: none;
+  border-color: var(--primary);
+  box-shadow: 0 0 0 1px var(--primary);
+}
+.field.inline select {
+  width: auto;
+  min-width: 200px;
+  height: 40px;
+  padding: 0 12px;
+  background: var(--surface-container);
+  border-color: transparent;
+  border-radius: var(--radius-s);
+}
+.field.inline select:focus { box-shadow: 0 0 0 2px var(--primary); border-color: transparent; }
+textarea { resize: vertical; }
+
+/* ---------- page layout ---------- */
+.layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 320px;
+  gap: 24px;
+  padding: 8px 24px 96px;
+  align-items: start;
+}
+.stage { min-width: 0; }
+.titleline { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; margin: 4px 0 12px; }
+.titleline h2 { margin: 0; font-size: 28px; line-height: 36px; font-weight: 400; letter-spacing: 0; }
+.meta { color: var(--on-surface-variant); }
+.measure { position: absolute; left: -9999px; top: 0; visibility: hidden; white-space: pre; pointer-events: none; }
+.view-only { display: none; }
+body.view-mode .view-only { display: block; }
+
+/* Recipe name and servings, edited in place. They look like the heading until hovered or focused. */
+.titleline input {
+  width: auto;
+  padding: 0 8px;
+  margin: 0 -8px;
+  border-color: transparent;
+  border-radius: var(--radius-s);
+}
+.titleline input:hover { border-color: var(--outline-variant); }
+.titleline input:focus { border-color: var(--primary); }
+.title-input {
+  min-width: 6ch;
+  max-width: 100%;
+  height: 40px;
+  font: 400 28px/36px var(--font);
+  letter-spacing: 0;
+}
+.serves { display: inline-flex; align-items: center; gap: 4px; color: var(--on-surface-variant); }
+.serves input { width: 4ch; min-width: 4ch; height: 32px; text-align: center; color: var(--on-surface); }
+
+/* Setup notes. In edit mode each note is a field inside a chip, with a × on hover
+   and an empty dashed + chip at the end to add another. */
+.setup {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0 0 16px;
+  padding: 0;
+  list-style: none;
+}
+.setup li {
+  position: relative;
+  padding: 6px 12px;
+  border: 1px solid var(--outline-variant);
+  border-radius: var(--radius-s);
+  color: var(--on-surface-variant);
+  font-size: 13px;
+}
+.setup li.setup-item { padding: 0; }
+.setup li.setup-item input {
+  width: auto;
+  min-width: 8ch;
+  max-width: 60ch;
+  height: 32px;
+  padding: 0 28px 0 12px;
+  border: 0;
+  border-radius: var(--radius-s);
+  font-size: 13px;
+  color: var(--on-surface-variant);
+}
+.setup li.setup-item:hover { border-color: var(--outline); }
+.setup li.setup-item:focus-within { border-color: var(--primary); box-shadow: 0 0 0 1px var(--primary); }
+.setup li.setup-item input:hover, .setup li.setup-item input:focus { box-shadow: none; color: var(--on-surface); }
+.setup-del {
+  position: absolute;
+  top: 50%;
+  right: 4px;
+  width: 22px;
+  height: 22px;
+  margin-top: -11px;
+  padding: 0;
+  border: 0;
+  border-radius: 11px;
+  color: var(--on-surface-variant);
+  opacity: 0;
+  transition: opacity 0.12s, background-color 0.12s;
+}
+.setup-del::before { content: "×"; font: 400 18px/22px var(--font); }
+.setup li.setup-item:hover .setup-del, .setup li.setup-item:focus-within .setup-del { opacity: 1; }
+.setup-del:hover:not(:disabled) { color: var(--error); background: color-mix(in srgb, var(--error) 12%, transparent); }
+.setup li.setup-add { padding: 0; border-style: dashed; border-color: var(--outline); }
+.setup li.setup-add button {
+  display: block;
+  width: 56px;
+  height: 32px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-s);
+  font-size: 18px;
+  line-height: 1;
+}
+
+/* ---------- toolbar ---------- */
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
+  margin: 0 0 12px;
+}
+.toolbar .group {
+  display: flex;
+  gap: 4px;
+  padding-right: 8px;
+  border-right: 1px solid var(--outline-variant);
+}
+.toolbar .group:last-of-type { border-right: 0; }
+.toolbar button { height: 36px; padding: 0 14px; }
+.toolbar button.text { padding: 0 10px; }
+button.icon-only { display: inline-flex; align-items: center; justify-content: center; width: 40px; padding: 0; }
+button.icon-only svg { width: 22px; height: 22px; fill: currentColor; }
+/* The icon shows what a click switches to: a moon in the light theme, a sun in the dark one. */
+:root[data-theme="dark"] .ic-moon, :root:not([data-theme="dark"]) .ic-sun { display: none; }
+.toolbar button.icon-label { display: inline-flex; align-items: center; gap: 6px; padding: 0 12px 0 8px; }
+.toolbar button.icon-label svg { width: 18px; height: 18px; fill: currentColor; }
+.status {
+  margin-left: auto;
+  font-size: 13px;
+  color: var(--on-surface-variant);
+  white-space: nowrap;
+}
+
+/* ---------- the sheet ---------- */
+.sheet-wrap {
+  position: relative;
+  overflow-x: auto;
+  background: var(--card);
+  border-radius: var(--radius-l);
+  box-shadow: var(--shadow-1);
+}
+.sheet {
+  border-collapse: separate;
+  border-spacing: 0;
+  min-width: 100%;
+  user-select: none;
+}
+.sheet th, .sheet td {
+  position: relative;
+  padding: 10px 12px;
+  border-right: 1px solid var(--gridline);
+  border-bottom: 1px solid var(--gridline);
+  vertical-align: middle;
+  font-weight: 400;
+  overflow-wrap: anywhere;
+}
+.sheet [data-col] { cursor: cell; }
+.sheet [data-col]:focus { outline: none; }
+
+/* Section colours. Section n uses palette n modulo 4. */
+.sec-0 { --sec: var(--tertiary); --sec-bg: var(--tertiary-container); --sec-on: var(--on-tertiary-container); }
+.sec-1 { --sec: var(--primary); --sec-bg: var(--secondary-container); --sec-on: var(--on-secondary-container); }
+.sec-2 { --sec: var(--blue); --sec-bg: var(--blue-container); --sec-on: var(--on-blue-container); }
+.sec-3 { --sec: var(--rose); --sec-bg: var(--rose-container); --sec-on: var(--on-rose-container); }
+
+.sheet .corner, .sheet .band {
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  text-align: left;
+}
+.sheet .corner {
+  position: sticky;
+  left: 0;
+  z-index: 2;
+  vertical-align: bottom;
+  min-width: 200px;
+  color: var(--on-surface-variant);
+  background: var(--card);
+  border-bottom: 2px solid var(--outline-variant);
+}
+.sheet .band {
+  color: var(--sec);
+  background: color-mix(in srgb, var(--sec-bg) 40%, var(--card));
+  border-bottom: 2px solid var(--sec);
+  cursor: text;
+  white-space: nowrap;
+}
+.sheet .band:hover { background: color-mix(in srgb, var(--sec-bg) 75%, var(--card)); }
+.band-time {
+  margin-left: 10px;
+  font-weight: 400;
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--on-surface-variant);
+}
+.sheet .time {
+  padding: 6px 10px;
+  font-size: 12px;
+  text-align: center;
+  white-space: nowrap;
+  color: var(--on-surface-variant);
+  border-bottom: 2px solid var(--outline-variant);
+  cursor: text;
+}
+.sheet .time:hover { background: var(--surface-low); }
+.placeholder { color: color-mix(in srgb, var(--on-surface-variant) 60%, transparent); }
+/* Empty step times stay quiet until the header row is hovered or the cell is selected. */
+.sheet .time .placeholder { opacity: 0; transition: opacity 0.15s; }
+.sheet .times:hover .placeholder, .sheet .time.active .placeholder { opacity: 1; }
+.band-name.placeholder { color: color-mix(in srgb, var(--sec) 60%, transparent); }
+
+.sheet .ing {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  min-width: 200px;
+  max-width: 300px;
+  text-align: left;
+  background: var(--card);
+}
+.sheet .cell {
+  min-width: 110px;
+  max-width: 220px;
+  text-align: center;
+  font-weight: 500;
+}
+.sheet .cell.filled {
+  background: var(--sec-bg);
+  color: var(--sec-on);
+  border-right-color: var(--card);
+  border-bottom-color: var(--card);
+  border-right-width: 2px;
+}
+.sheet .boundary { border-left: 2px solid color-mix(in srgb, var(--on-surface) 22%, transparent); }
+
+/* Hover and selection are overlays, so the section colour still shows through. */
+.sheet td.cell:hover, .sheet .ing:hover {
+  background-image: linear-gradient(color-mix(in srgb, var(--on-surface) 5%, transparent), color-mix(in srgb, var(--on-surface) 5%, transparent));
+}
+.sheet .selected,
+.sheet .selected:hover {
+  background-image: linear-gradient(color-mix(in srgb, var(--primary) 16%, transparent), color-mix(in srgb, var(--primary) 16%, transparent));
+}
+.sheet .active { box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--primary) 45%, transparent); }
+.sheet .active:focus { box-shadow: inset 0 0 0 2px var(--primary); }
+
+.sheet .editing { padding: 0; }
+.cell-editor {
+  display: block;
+  width: 100%;
+  min-width: 100px;
+  height: 100%;
+  min-height: 42px;
+  padding: 10px 12px;
+  border: 0;
+  border-radius: 0;
+  font: inherit;
+  letter-spacing: inherit;
+  text-align: inherit;
+  text-transform: none;
+  color: var(--on-surface);
+  background: var(--card);
+  box-shadow: inset 0 0 0 2px var(--primary);
+  user-select: text;
+}
+.cell-editor:focus { box-shadow: inset 0 0 0 2px var(--primary); }
+
+/* Ghost column and row for adding steps and ingredients. */
+.sheet .ghost-col {
+  width: 52px;
+  min-width: 52px;
+  padding: 8px;
+  vertical-align: top;
+  text-align: center;
+  border-right: 0;
+  border-bottom: 0;
+  cursor: pointer;
+}
+.sheet .ghost-col:hover { background: color-mix(in srgb, var(--primary) 6%, transparent); }
+.add-step {
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: 1px dashed var(--outline);
+  border-radius: 18px;
+  font-size: 20px;
+  line-height: 1;
+}
+.sheet .add-row td { padding: 4px 6px; border-right: 0; border-bottom: 0; }
+
+/* Insert handles: a + on the nearer edge of the hovered ingredient or step header. */
+.insert-handle {
+  position: absolute;
+  z-index: 5;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: 0;
+  border-radius: 11px;
+  font: 500 16px/22px var(--font);
+  text-align: center;
+  color: var(--on-primary);
+  background: var(--primary);
+  box-shadow: var(--shadow-1);
+  animation: pop-in 0.12s ease-out;
+}
+.insert-handle[hidden], .insert-guide[hidden] { display: none; }
+.insert-handle:hover:not(:disabled) {
+  background: var(--primary);
+  transform: scale(1.15);
+  box-shadow: var(--shadow-2);
+}
+.insert-guide {
+  position: absolute;
+  z-index: 4;
+  pointer-events: none;
+  background: var(--primary);
+}
+.insert-guide.horizontal { height: 2px; }
+.insert-guide.vertical { width: 2px; }
+@keyframes pop-in { from { opacity: 0; transform: scale(0.6); } to { opacity: 1; transform: scale(1); } }
+
+/* Delete × inside the hovered ingredient or step header. */
+.cell-del {
+  position: absolute;
+  top: 50%;
+  right: 4px;
+  width: 22px;
+  height: 22px;
+  margin-top: -11px;
+  padding: 0;
+  border: 0;
+  border-radius: 11px;
+  color: var(--on-surface-variant);
+  opacity: 0;
+  transition: opacity 0.12s, background-color 0.12s;
+}
+.cell-del::before { content: "×"; font: 400 18px/22px var(--font); }
+.sheet th.ing:hover .cell-del, .sheet th.time:hover .cell-del, .sheet th.band:hover .cell-del { opacity: 1; }
+.sheet th.band { padding-right: 30px; }
+.sheet th.band .cell-del { color: var(--sec); }
+.cell-del:hover:not(:disabled) {
+  color: var(--error);
+  background: color-mix(in srgb, var(--error) 12%, transparent);
+}
+.sheet .ing { padding-right: 30px; }
+
+/* Drag grip: six dots on the left of a hovered ingredient. */
+.sheet .ing { padding-left: 24px; }
+.row-grip {
+  position: absolute;
+  top: 50%;
+  left: 4px;
+  width: 14px;
+  height: 22px;
+  margin-top: -11px;
+  border-radius: 4px;
+  cursor: grab;
+  opacity: 0;
+  transition: opacity 0.12s, background-color 0.12s;
+  background-image: radial-gradient(circle, var(--on-surface-variant) 1.4px, transparent 1.6px);
+  background-size: 6px 6px;
+  background-position: 1px 2px;
+  background-repeat: repeat;
+}
+.sheet th.ing:hover .row-grip, .sheet th.ing.drag-lift .row-grip { opacity: 1; }
+.row-grip:hover { background-color: color-mix(in srgb, var(--on-surface) 8%, transparent); }
+
+/* The ingredient being dragged lifts and follows the pointer. */
+.sheet th.ing.drag-lift {
+  z-index: 6;
+  background: var(--card);
+  box-shadow: var(--shadow-2), inset 0 0 0 2px var(--primary);
+  transition: none;
+}
+body.row-dragging, body.row-dragging * { cursor: grabbing !important; user-select: none; }
+
+/* Cell grip: six dots in the top-left corner of a hovered filled cell. */
+.cell-grip {
+  position: absolute;
+  top: 4px;
+  left: 4px;
+  width: 14px;
+  height: 22px;
+  border-radius: 4px;
+  cursor: grab;
+  opacity: 0;
+  transition: opacity 0.12s, background-color 0.12s;
+  background-image: radial-gradient(circle, currentColor 1.4px, transparent 1.6px);
+  background-size: 6px 6px;
+  background-position: 1px 2px;
+}
+.sheet td.cell:hover .cell-grip { opacity: 0.6; }
+.cell-grip:hover { opacity: 1 !important; background-color: color-mix(in srgb, currentColor 12%, transparent); }
+.sheet td.cell-lifted { opacity: 0.45; }
+.sheet td.drop-ok { box-shadow: inset 0 0 0 2px var(--primary); background-image: linear-gradient(color-mix(in srgb, var(--primary) 18%, transparent), color-mix(in srgb, var(--primary) 18%, transparent)); }
+.sheet td.drop-bad { box-shadow: inset 0 0 0 2px var(--error); background-image: linear-gradient(color-mix(in srgb, var(--error) 14%, transparent), color-mix(in srgb, var(--error) 14%, transparent)); }
+.drag-chip {
+  position: fixed;
+  z-index: 50;
+  max-width: 220px;
+  padding: 6px 12px;
+  border-radius: var(--radius-s);
+  font-weight: 500;
+  pointer-events: none;
+  color: var(--on-primary);
+  background: var(--primary);
+  box-shadow: var(--shadow-2);
+}
+.drag-chip.bad { background: var(--error); color: var(--on-error, #fff); }
+body.cell-dragging, body.cell-dragging * { cursor: grabbing !important; user-select: none; }
+.sheet td.moved-in { animation: moved 0.6s ease-out; }
+
+/* Feedback after a move: a nudge when the ingredient leaves or joins a merged cell in place,
+   a soft flash when it actually changes places. */
+.sheet th.ing.nudge-down { animation: nudge-down 0.35s ease-out; }
+.sheet th.ing.nudge-up { animation: nudge-up 0.35s ease-out; }
+.sheet th.ing.moved { animation: moved 0.6s ease-out; }
+@keyframes nudge-down { 40% { transform: translateY(4px); } }
+@keyframes nudge-up { 40% { transform: translateY(-4px); } }
+@keyframes moved { from { background-color: var(--primary-container); } }
+.sheet .time { padding-right: 26px; padding-left: 26px; }
+.add-ingredient { height: 36px; }
+
+.summary { margin: 12px 4px 0; font-size: 13px; color: var(--on-surface-variant); }
+
+/* ---------- context menu ---------- */
+.menu {
+  position: fixed;
+  z-index: 50;
+  min-width: 248px;
+  max-height: calc(100vh - 16px);
+  overflow-y: auto;
+  padding: 8px 0;
+  background: var(--surface-container);
+  border-radius: 4px;
+  box-shadow: var(--shadow-2);
+}
+.menu[hidden] { display: none; }
+.menu-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+  width: 100%;
+  height: 40px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: 0;
+  font-weight: 400;
+  text-align: left;
+  color: var(--on-surface);
+}
+.menu-item:hover:not(:disabled), .menu-item:focus {
+  outline: none;
+  background: color-mix(in srgb, var(--on-surface) 8%, transparent);
+}
+.menu-item:disabled { border: 0; }
+.menu-keys { font-size: 12px; color: var(--on-surface-variant); }
+.menu-item:disabled .menu-keys { color: inherit; }
+.menu-sep { height: 1px; margin: 8px 0; background: var(--outline-variant); }
+
+/* ---------- snackbar ---------- */
+.snackbar {
+  position: fixed;
+  left: 50%;
+  bottom: 24px;
+  z-index: 60;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 288px;
+  max-width: min(640px, calc(100vw - 32px));
+  min-height: 48px;
+  padding: 6px 8px 6px 16px;
+  border-radius: 4px;
+  color: var(--inverse-on-surface);
+  background: var(--inverse-surface);
+  box-shadow: var(--shadow-2);
+  opacity: 0;
+  transform: translate(-50%, 16px);
+  pointer-events: none;
+  transition: opacity 0.2s, transform 0.2s;
+}
+.snackbar.show { opacity: 1; transform: translate(-50%, 0); pointer-events: auto; }
+.snackbar.error { box-shadow: var(--shadow-2), inset 4px 0 0 var(--inverse-error); }
+.snack-text { flex: 1; padding: 8px 0; }
+.snackbar button { height: 36px; color: var(--inverse-primary); }
+.snackbar button:hover:not(:disabled) { background: color-mix(in srgb, var(--inverse-primary) 12%, transparent); }
+
+/* ---------- side panel ---------- */
+.panel {
+  position: sticky;
+  top: 12px;
+  max-height: calc(100vh - 24px);
+  overflow-y: auto;
+  padding: 8px 20px 16px;
+  background: var(--card);
+  border-radius: var(--radius-l);
+  box-shadow: var(--shadow-1);
+}
+.panel details { padding: 4px 0; border-top: 1px solid var(--outline-variant); }
+.panel details:first-of-type { border-top: 0; }
+.panel summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 0;
+  font-size: 14px;
+  font-weight: 500;
+  cursor: pointer;
+  list-style: none;
+}
+.panel summary::-webkit-details-marker { display: none; }
+.panel summary::after {
+  content: "";
+  margin-left: auto;
+  width: 8px;
+  height: 8px;
+  border-right: 2px solid var(--on-surface-variant);
+  border-bottom: 2px solid var(--on-surface-variant);
+  transform: rotate(45deg) translateY(-2px);
+  transition: transform 0.2s;
+}
+.panel details[open] > summary::after { transform: rotate(-135deg); }
+.panel details[open] > summary { padding-bottom: 8px; }
+.howto { padding-left: 18px; margin: 0 0 12px; color: var(--on-surface-variant); font-size: 13px; }
+.howto li { margin-bottom: 8px; }
+.keys { width: 100%; border-collapse: collapse; font-size: 12px; color: var(--on-surface-variant); }
+.keys th, .keys td { padding: 5px 0; text-align: left; font-weight: 400; border-top: 1px solid var(--gridline); }
+.keys td { padding-left: 12px; }
+kbd {
+  display: inline-block;
+  min-width: 20px;
+  margin: 0 1px;
+  padding: 0 5px;
+  border: 1px solid var(--outline-variant);
+  border-radius: 4px;
+  font: 500 11px/18px var(--font);
+  text-align: center;
+  color: var(--on-surface);
+  background: var(--surface-low);
+}
+
+@media (max-width: 1000px) {
+  .layout { grid-template-columns: 1fr; padding: 8px 16px 96px; }
+  .topbar { padding: 12px 16px; }
+  .panel { position: static; max-height: none; }
+  .status { margin-left: 0; width: 100%; }
+}
+
+/* ---------- edit / view switch (Material segmented button) ---------- */
+.segmented {
+  display: inline-flex;
+  height: 40px;
+  border: 1px solid var(--outline);
+  border-radius: 20px;
+  overflow: hidden;
+}
+.segmented button {
+  height: 38px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: 0;
+  color: var(--on-surface);
+}
+.segmented button + button { border-left: 1px solid var(--outline); }
+.segmented button[aria-checked="true"] {
+  background: var(--secondary-container);
+  color: var(--on-secondary-container);
+}
+.segmented button[aria-checked="true"]::before { content: "✓"; margin-right: 6px; }
+
+/* ---------- view mode: read-only, clean layout ---------- */
+body.view-mode .edit-only,
+body.view-mode .toolbar,
+body.view-mode .panel,
+body.view-mode .summary,
+body.view-mode .ghost-col,
+body.view-mode .add-row,
+body.view-mode .row-grip,
+body.view-mode .cell-grip,
+body.view-mode .cell-del,
+body.view-mode .insert-handle,
+body.view-mode .insert-guide { display: none !important; }
+body.view-mode .layout { grid-template-columns: minmax(0, 1fr); }
+body.view-mode .setup { margin-bottom: 20px; }
+body.view-mode .sheet { user-select: text; }
+body.view-mode .sheet [data-col],
+body.view-mode .sheet .band,
+body.view-mode .sheet .time { cursor: default; }
+body.view-mode .sheet .band:hover { background: color-mix(in srgb, var(--sec-bg) 40%, var(--card)); }
+body.view-mode .sheet .time:hover,
+body.view-mode .sheet td.cell:hover,
+body.view-mode .sheet .ing:hover { background-image: none; }
+body.view-mode .sheet .time:hover { background: transparent; }
+body.view-mode .sheet .time .placeholder { display: none; }
+
+/* No boundaries on empty cells or ingredient rows. Filled cells become rounded tiles
+   with small gaps between them. */
+body.view-mode .sheet td,
+body.view-mode .sheet th.ing { border-color: transparent; }
+body.view-mode .sheet td.cell { padding: 6px 12px; }
+body.view-mode .sheet td.cell.filled {
+  border: 3px solid transparent;
+  border-radius: 12px;
+  background-clip: padding-box;
+}
+
+/* Ingredients: tight inside a group, a gap between groups. A group shares a light tint
+   in the colour of the section where it enters the recipe. */
+body.view-mode .sheet th.ing { padding: 4px 12px 4px 14px; background-clip: padding-box; }
+body.view-mode .sheet th.ing.grouped {
+  padding-top: 2px;
+  padding-bottom: 2px;
+  background-color: color-mix(in srgb, var(--sec-bg) 55%, var(--card));
+}
+body.view-mode .sheet th.ing.grouped:not(.g-last) { border-bottom-width: 0; }
+body.view-mode .sheet th.ing.g-first { border-top-left-radius: 10px; border-top-right-radius: 10px; padding-top: 6px; }
+body.view-mode .sheet th.ing.g-last { border-bottom-left-radius: 10px; border-bottom-right-radius: 10px; padding-bottom: 6px; }
+body.view-mode .sheet tr.group-start > th,
+body.view-mode .sheet tr.group-start > td { border-top: 12px solid transparent; background-clip: padding-box; }
+
+/* Flow lanes: a soft band from ingredients or an action cell to the step that uses it next.
+   Each crossed empty cell paints its slice; the slices line up into one strip that slides
+   under the edge of the tiles at both ends. Drawn in the cells so it holds up on resize
+   and in print. The band is inset 3px at its top and bottom edges to match the tiles. */
+body.view-mode .sheet td.lane { --lane-half: 5px; } /* half the strip's thickness */
+body.view-mode .sheet td.lane::before {
+  content: "";
+  position: absolute;
+  pointer-events: none;
+  left: 0;
+  right: -1px;
+  /* A thin strip of fixed thickness, centred on what it carries. --lane-mid is where the
+     centre falls in this cell. Crossed cells are always one row, so the strips line up. */
+  top: max(0px, calc(var(--lane-mid) - var(--lane-half)));
+  bottom: max(-1px, calc(100% - var(--lane-mid) - var(--lane-half))); /* -1px closes the seam between two rows */
+  background: linear-gradient(to right, var(--lane-l), var(--lane-r));
+}
+body.view-mode .sheet td.lane.boundary::before { left: -2px; } /* bridge the section edge */
+body.view-mode .sheet td.lane-from-tile::before { left: -4px; }
+body.view-mode .sheet td.lane-end::before { right: -4px; }
+
+@media (prefers-reduced-motion: reduce) {
+  * { transition: none !important; }
+}
+
+@media print {
+  :root {
+    --surface: #fff; --card: #fff; --on-surface: #000; --on-surface-variant: #333;
+    --outline-variant: #999; --gridline: #bbb;
+  }
+  .topbar, .panel, .toolbar, .summary, .snackbar, .menu, .ghost-col, .add-row,
+  .insert-handle, .insert-guide, .cell-del, .row-grip, .cell-grip { display: none !important; }
+  .layout { display: block; padding: 0; }
+  .sheet-wrap { box-shadow: none; overflow: visible; }
+  .sheet .selected, .sheet .active { background-image: none; box-shadow: none; }
+  .sheet { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+}

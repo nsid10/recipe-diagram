@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Action Diagram Builder</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500&display=swap">
+<link rel="stylesheet" href="css/style.css">
+<script>
+// Set the theme before first paint so there is no flash. The saved choice wins, then the system setting.
+(function () {
+  var t = null;
+  try { t = localStorage.getItem('actionDiagram.theme'); } catch (e) {}
+  if (t !== 'light' && t !== 'dark') t = window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+  document.documentElement.setAttribute('data-theme', t);
+})();
+</script>
+</head>
+<body>
+<header class="topbar">
+  <h1>Action Diagram Builder</h1>
+  <label class="field inline">Recipe
+    <select id="recipeSelect"></select>
+  </label>
+  <div class="segmented" role="radiogroup" aria-label="Mode">
+    <button id="editModeBtn" type="button" role="radio" aria-checked="true">Edit</button>
+    <button id="viewModeBtn" type="button" role="radio" aria-checked="false">View</button>
+  </div>
+  <button id="newBtn" type="button" class="tonal edit-only">New</button>
+  <button id="dupBtn" type="button" class="text edit-only">Duplicate</button>
+  <button id="delBtn" type="button" class="text edit-only">Delete</button>
+  <span class="spacer"></span>
+  <button id="importBtn" type="button" class="text edit-only">Import JSON</button>
+  <button id="exportBtn" type="button" class="tonal">Export JSON</button>
+  <button id="printBtn" type="button" class="text">Print</button>
+  <button id="themeBtn" type="button" class="text icon-only" title="Switch to dark theme" aria-label="Switch to dark theme">
+    <svg class="ic-moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 1 0 9 9c0-.46-.04-.92-.1-1.36a5.389 5.389 0 0 1-4.4 2.26 5.403 5.403 0 0 1-3.14-9.8c-.44-.06-.9-.1-1.36-.1z"/></svg>
+    <svg class="ic-sun" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 7a5 5 0 1 0 0 10 5 5 0 0 0 0-10zM2 13h2a1 1 0 1 0 0-2H2a1 1 0 1 0 0 2zm18 0h2a1 1 0 1 0 0-2h-2a1 1 0 1 0 0 2zM11 2v2a1 1 0 1 0 2 0V2a1 1 0 1 0-2 0zm0 18v2a1 1 0 1 0 2 0v-2a1 1 0 1 0-2 0zM5.99 4.58a1 1 0 1 0-1.41 1.41l1.06 1.06a1 1 0 0 0 1.41-1.41L5.99 4.58zm12.37 12.37a1 1 0 1 0-1.41 1.41l1.06 1.06a1 1 0 0 0 1.41-1.41l-1.06-1.06zm1.06-10.96a1 1 0 1 0-1.41-1.41l-1.06 1.06a1 1 0 0 0 1.41 1.41l1.06-1.06zM7.05 18.36a1 1 0 1 0-1.41-1.41l-1.06 1.06a1 1 0 0 0 1.41 1.41l1.06-1.06z"/></svg>
+  </button>
+  <input id="importFile" type="file" accept=".json,application/json" hidden>
+</header>
+
+<main class="layout">
+  <section class="stage" aria-label="Action diagram">
+    <div class="titleline">
+      <!-- View mode shows the heading. Edit mode shows the fields, edited in place. -->
+      <h2 id="diagramTitle" class="view-only"></h2>
+      <input id="nameInput" class="title-input edit-only" type="text" placeholder="Recipe name" aria-label="Recipe name" autocomplete="off">
+      <label class="serves edit-only">Serves
+        <input id="servingsInput" type="text" inputmode="numeric" placeholder="–" aria-label="Servings" autocomplete="off">
+      </label>
+      <span id="diagramMeta" class="meta"></span>
+    </div>
+    <ul id="setupList" class="setup" aria-label="Before you start"></ul>
+
+    <div class="toolbar" role="toolbar" aria-label="Sheet" aria-controls="sheet">
+      <div class="group">
+        <button id="undoBtn" type="button" class="text icon-label edit-only" title="Undo (Ctrl+Z)">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12.5 8c-2.65 0-5.05.99-6.9 2.6L2 7v9h9l-3.62-3.62c1.39-1.16 3.16-1.88 5.12-1.88 3.54 0 6.55 2.31 7.6 5.5l2.37-.78C21.08 11.03 17.15 8 12.5 8z"/></svg>Undo</button>
+        <button id="redoBtn" type="button" class="text icon-label edit-only" title="Redo (Ctrl+Y)">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18.4 10.6C16.55 8.99 14.15 8 11.5 8c-4.65 0-8.58 3.03-9.96 7.22L3.9 16c1.05-3.19 4.05-5.5 7.6-5.5 1.95 0 3.73.72 5.12 1.88L13 16h9V7l-3.6 3.6z"/></svg>Redo</button>
+      </div>
+      <div class="group">
+        <button id="mergeBtn" type="button" class="text" title="Merge the selected cells in one step">Merge</button>
+        <button id="splitBtn" type="button" class="text" title="Split merged cells back into single cells">Split</button>
+      </div>
+      <div class="group">
+        <button id="sectionBtn" type="button" class="text" title="Start a new section at the selected step">New section</button>
+      </div>
+      <span id="selStatus" class="status" aria-live="polite"></span>
+    </div>
+
+    <div id="sheetWrap" class="sheet-wrap">
+      <table id="sheet" class="sheet" role="grid" aria-label="Action diagram sheet"></table>
+      <!-- Hover handles for inserting between rows and columns. Keyboard users use the menu (Shift+F10). -->
+      <div id="insGuide" class="insert-guide" hidden></div>
+      <button id="insRowBtn" type="button" class="insert-handle" tabindex="-1" aria-label="Insert ingredient here" title="Insert ingredient here" hidden>+</button>
+      <button id="insColBtn" type="button" class="insert-handle" tabindex="-1" aria-label="Insert step here" title="Insert step here" hidden>+</button>
+    </div>
+    <p id="summary" class="summary"></p>
+  </section>
+
+  <aside class="panel" aria-label="Help">
+    <details open>
+      <summary>Using the sheet</summary>
+      <ul class="howto">
+        <li>Click the recipe name or servings above the sheet to edit them. Setup notes edit in place too: click one to change it, hover it and click <b>×</b> to delete it, and use the empty <b>+</b> box to add a new one.</li>
+        <li>Each <b>row</b> is an ingredient. Each <b>column</b> is a step, read left to right.</li>
+        <li>Hover an ingredient name or a step's time and click <b>+</b> on an edge to insert a row or step there. Click <b>×</b> to delete it.</li>
+        <li>Select cells in one step and press <b>Merge</b> when ingredients come together.</li>
+        <li>Drag an ingredient by the <b>⋮⋮</b> grip on its left to move it. At the edge of a merged cell, a small drag first takes it out of, or into, that cell; keep dragging to move it. Drag back to retrace, or press <kbd>Esc</kbd> to cancel.</li>
+        <li>Drag the grip in the corner of a filled cell onto empty cells to move that cell, in any step. A merged cell needs that many empty rows. Empty cells are never merged, so clearing a merged cell splits it.</li>
+        <li><b>Sections</b> group steps, such as Prep and Cook. Select a step and press <b>New section</b> to start a section there. Click a section name to rename it. Hover a section name and click <b>×</b> to remove it: its steps go to the section on its left. Right-click a section name to merge it with the previous or next section, which keeps the left one's title.</li>
+        <li>Click a step's time, under the section name, to set how long it takes.</li>
+        <li>Right-click a cell for more options. Right-click an ingredient name to move it, or a step's time to move the step.</li>
+      </ul>
+      <table class="keys">
+        <tr><th scope="row"><kbd>Enter</kbd> or <kbd>F2</kbd></th><td>Edit cell</td></tr>
+        <tr><th scope="row">Start typing</th><td>Replace cell text</td></tr>
+        <tr><th scope="row"><kbd>Shift</kbd> + <kbd>↑</kbd><kbd>↓</kbd></th><td>Select more cells in the step</td></tr>
+        <tr><th scope="row"><kbd>Ctrl</kbd> + <kbd>M</kbd></th><td>Merge, or split a merged cell</td></tr>
+        <tr><th scope="row"><kbd>Alt</kbd> + <kbd>↑</kbd><kbd>↓</kbd></th><td>Move ingredient</td></tr>
+        <tr><th scope="row"><kbd>Alt</kbd> + <kbd>←</kbd><kbd>→</kbd></th><td>Move step</td></tr>
+        <tr><th scope="row"><kbd>Delete</kbd></th><td>Clear cells</td></tr>
+        <tr><th scope="row"><kbd>Shift</kbd> + <kbd>F10</kbd></th><td>Open menu</td></tr>
+      </table>
+    </details>
+  </aside>
+</main>
+
+<div id="menu" class="menu" role="menu" hidden></div>
+<div id="msg" class="snackbar" role="status" aria-live="polite"></div>
+
+<!-- The legacy scripts only convert recipes saved in the older tree format. -->
+<script src="js/legacy/tree.js"></script>
+<script src="js/legacy/layout.js"></script>
+<script src="js/grid.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>
