@@ -2,4 +2,4 @@
 
 A small web app for drawing recipes as action diagrams.
 
-It is plain HTML, CSS and JavaScript, with no install and no build step.
+**Open it here: [nsid10.github.io/item-ranker](https://nsid10.github.io/recipe-diagram/index.html)**
